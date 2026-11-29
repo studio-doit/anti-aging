@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>昭和の名作洋画 思い出しクイズ（効果音付き）</title>
+
+
+<!--コードの後半にある const quizData = [ ... ]; の中身を書き換えるだけで、
+
+問題数を10問でも20問でも自由に増やせます
+
+（answer の数字は、1番目が 0、2番目が 1、3番目が 2 に対応しています）。
+
+
+-->
+
+  <style>
+    /* 全体のスタイル：目に優しく読みやすい配色と大きな文字 */
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background-color: #fdfaf2; /* 落ち着いた生成り色 */
+      color: #222222;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 650px;
+      width: 100%;
+      background-color: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      border: 2px solid #d4c5a9;
+    }
+
+    h1 {
+      font-size: 26px;
+      text-align: center;
+      color: #5c3a21;
+      border-bottom: 3px solid #d4c5a9;
+      padding-bottom: 12px;
+      margin-top: 0;
+    }
+
+    .progress {
+      font-size: 20px;
+      font-weight: bold;
+      color: #666666;
+      margin-bottom: 12px;
+    }
+
+    .question-text {
+      font-size: 24px;
+      font-weight: bold;
+      line-height: 1.5;
+      margin-bottom: 24px;
+      background-color: #f4efe6;
+      padding: 18px;
+      border-radius: 10px;
+    }
+
+    /* 3択ボタン：押し間違いを防ぐため大きく間隔を広く */
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .choice-btn {
+      font-size: 22px;
+      font-weight: bold;
+      padding: 18px 20px;
+      background-color: #ffffff;
+      color: #1a365d;
+      border: 3px solid #2b6cb0;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.2s;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      background-color: #ebf8ff;
+    }
+
+    .choice-btn:disabled {
+      cursor: default;
+      opacity: 0.85;
+    }
+
+    /* 結果と解説エリア */
+    .result-area {
+      margin-top: 24px;
+      padding: 20px;
+      border-radius: 12px;
+      display: none;
+    }
+
+    .result-correct {
+      background-color: #fff5f5;
+      border: 3px solid #e53e3e;
+    }
+
+    .result-wrong {
+      background-color: #ebf8ff;
+      border: 3px solid #3182ce;
+    }
+
+    .judge-mark {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+
+    .mark-correct {
+      color: #e53e3e; /* 正解の赤 */
+    }
+
+    .mark-wrong {
+      color: #2b6cb0; /* 不正解の青 */
+    }
+
+    .explanation {
+      font-size: 20px;
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    /* 次へ進む・やり直すボタン */
+    .next-btn {
+      width: 100%;
+      font-size: 22px;
+      font-weight: bold;
+      padding: 18px;
+      background-color: #2f855a;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .next-btn:hover {
+      background-color: #276749;
+    }
+
+    /* 最終スコア画面 */
+    .final-area {
+      text-align: center;
+      display: none;
+    }
+
+    .score-text {
+      font-size: 28px;
+      font-weight: bold;
+      color: #5c3a21;
+      margin: 24px 0;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>昭和の名作洋画 思い出しクイズ</h1>
+
+  <!-- クイズ出題エリア -->
+  <div id="quiz-area">
+    <div class="progress" id="progress-text">第 1 問 / 全 5 問</div>
+    <div class="question-text" id="question-text">ここに問題が表示されます</div>
+    <div class="choices" id="choices-container"></div>
+
+    <!-- 〇?と解説の表示エリア -->
+    <div class="result-area" id="result-area">
+      <div class="judge-mark" id="judge-mark"></div>
+      <div class="explanation" id="explanation-text"></div>
+      <button class="next-btn" id="next-btn" onclick="nextQuestion()">次の問題へ進む</button>
+    </div>
+  </div>
+
+  <!-- 最終結果エリア -->
+  <div class="final-area" id="final-area">
+    <div class="score-text" id="score-text"></div>
+    <p style="font-size: 20px; line-height: 1.6; margin-bottom: 24px;">
+      懐かしいシーンや音楽、当時の思い出は蘇りましたか？<br>ぜひ周りの方ともお話ししてみてくださいね。
+    </p>
+    <button class="next-btn" onclick="restartQuiz()">もう一度最初から遊ぶ</button>
+  </div>
+
+
+<br>
+<center><img src="
+https://doit-st.jp/mobile/image/S-logo-studiodoit.png"></center>
+
+</div>
+
+
+
+<script>
+  // --- 効果音を作るプログラム（外部の音声ファイル不要） ---
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  // 正解音「ピンポーン♪」
+  function playCorrectSound() {
+    initAudio();
+    const now = audioCtx.currentTime;
+
+    // 1音目「ピン」（高いミ：659.25Hz）
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(659.25, now);
+    gain1.gain.setValueAtTime(0.3, now);
+    gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    osc1.connect(gain1);
+    gain1.connect(audioCtx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.3);
+
+    // 2音目「ポーン」（高いド：523.25Hz）
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(523.25, now + 0.18);
+    gain2.gain.setValueAtTime(0.3, now + 0.18);
+    gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+    osc2.start(now + 0.18);
+    osc2.stop(now + 0.8);
+  }
+
+  // 不正解音「ブブー」
+  function playWrongSound() {
+    initAudio();
+    const now = audioCtx.currentTime;
+
+    // 1回目「ブッ」（低い音：140Hz）
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+    osc1.type = 'sawtooth'; // ブザーらしい音色
+    osc1.frequency.setValueAtTime(140, now);
+    gain1.gain.setValueAtTime(0.2, now);
+    gain1.gain.linearRampToValueAtTime(0.01, now + 0.15);
+    osc1.connect(gain1);
+    gain1.connect(audioCtx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.15);
+
+    // 2回目「ブー」（低い音：140Hz）
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.type = 'sawtooth';
+    osc2.frequency.setValueAtTime(140, now + 0.22);
+    gain2.gain.setValueAtTime(0.2, now + 0.22);
+    gain2.gain.linearRampToValueAtTime(0.01, now + 0.55);
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+    osc2.start(now + 0.22);
+    osc2.stop(now + 0.55);
+  }
+  // ----------------------------------------------------
+
+  // クイズのデータ
+const quizData = [
+    {
+      question: "南北戦争を背景に、スカーレット・オハラとレット・バトラーの波乱の愛を描いた大作映画のタイトルはどれでしょう？",
+      choices: ["1. 風と共に去りぬ", "2. 哀愁", "3. 嵐が丘"],
+      answer: 0,
+      explanation: "正解は「1. 風と共に去りぬ」です。「明日は明日の風が吹く」の名言や、壮大な物語が多くの人の心に残る不朽の名作です。"
+    },
+    {
+      question: "古代ローマを舞台に、主人公が戦車競走で宿敵と対決する迫力のシーンが有名な超大作はどれでしょう？",
+      choices: ["1. スパルタカス", "2. ベン・ハー", "3. クレオパトラ"],
+      answer: 1,
+      explanation: "正解は「2. ベン・ハー」です。当時としては驚異的なアカデミー賞11部門を受賞し、大画面の迫力に圧倒された方も多い作品です。"
+    },
+    {
+      question: "ニューヨークの街を舞台に、対立する若者たちの恋と激しいダンスを描いたミュージカル映画はどれでしょう？",
+      choices: ["1. マイ・フェア・レディ", "2. サウンド・オブ・ミュージック", "3. ウエスト・サイド物語"],
+      answer: 2,
+      explanation: "正解は「3. ウエスト・サイド物語」です。「トゥナイト」や「マリア」などの名曲とともに、華麗なダンスシーンが鮮烈でした。"
+    },
+    {
+      question: "オードリー・ヘップバーンが王女役を演じ、ローマの街をスクーターで巡るロマンチック・コメディはどれでしょう？",
+      choices: ["1. ローマの休日", "2. 麗しのサブリナ", "3. パリの恋人"],
+      answer: 0,
+      explanation: "正解は「1. ローマの休日」です。スペイン階段でジェラートを食べる姿や、ラストの記者会見の場面など、何度見ても心が温まります。"
+    },
+    {
+      question: "アルプスの大自然を背景に、歌が大好きな家庭教師マリアとトラップ一家の交流を描いたミュージカル映画はどれでしょう？",
+      choices: ["1. メリー・ポピンズ", "2. サウンド・オブ・ミュージック", "3. オズの魔法使"],
+      answer: 1,
+      explanation: "正解は「2. サウンド・オブ・ミュージック」です。「ドレミの歌」や「エーデルワイス」など、誰もが口ずさめる名曲がいっぱいです。"
+    },
+    {
+      question: "ロンドンの下町の花売り娘が、言語学者の特訓で社交界の華へと変身していくミュージカル映画はどれでしょう？",
+      choices: ["1. マイ・フェア・レディ", "2. ジジ", "3. キャンディッド"],
+      answer: 0,
+      explanation: "正解は「1. マイ・フェア・レディ」です。オードリー・ヘップバーンの華やかな衣装や、「♪スペインの雨?」の楽しい歌が印象的です。"
+    },
+    {
+      question: "第二次世界大戦中の捕虜収容所から仲間と脱出を図る、スティーブ・マックイーン主演の痛快アクション映画はどれでしょう？",
+      choices: ["1. 砲艦サンパブロ", "2. 大脱走", "3. 荒野の七人"],
+      answer: 1,
+      explanation: "正解は「2. 大脱走」です。オートバイで鉄条網を飛び越えるシーンや、勇ましいマーチのメロディーは今も大人気です。"
+    },
+    {
+      question: "捕虜となったイギリス兵たちが川に橋を架ける姿を描き、口笛のテーマ曲も大ヒットした戦争映画はどれでしょう？",
+      choices: ["1. 戦場にかける橋", "2. 史上最大の作戦", "3. 遠すぎた橋"],
+      answer: 0,
+      explanation: "正解は「1. 戦場にかける橋」です。「クワイ河マーチ」の口笛を思わず口ずさんでしまった方も多いのではないでしょうか。"
+    },
+    {
+      question: "太陽のまぶしい南仏を舞台に、アラン・ドロンが青年トムを演じて人気を決定づけたサスペンス映画はどれでしょう？",
+      choices: ["1. 冒険者たち", "2. 太陽がいっぱい", "3. 地下室のメロディ"],
+      answer: 1,
+      explanation: "正解は「2. 太陽がいっぱい」です。美しい地中海の風景とハラハラする展開、そしてアラン・ドロンの美しさが大きな話題になりました。"
+    },
+    {
+      question: "ロシア革命前後の激動の時代を背景に、医師ジバゴとラーラの切ない愛を描いた大作映画はどれでしょう？",
+      choices: ["1. ドクトル・ジバゴ", "2. アンナ・カレーニナ", "3. 戦争と平和"],
+      answer: 0,
+      explanation: "正解は「1. ドクトル・ジバゴ」です。美しい雪景色の映像と、胸にしみる「ラーラのテーマ」の旋律が深く心に残ります。"
+    },
+    {
+      question: "ポール・ニューマンとロバート・レッドフォードの二人が名コンビを組み、「雨にぬれても」が流れた西部劇はどれでしょう？",
+      choices: ["1. 荒野の七人", "2. 明日に向って撃て！", "3. 駅馬車"],
+      answer: 1,
+      explanation: "正解は「2. 明日に向って撃て！」です。二人の軽妙な掛け合いと、自転車に乗るシーンの爽やかな音楽が印象的な名作です。"
+    },
+    {
+      question: "メキシコの小さな村を舞台に、用心棒として集まった7人のガンマンの活躍を描いた西部劇はどれでしょう？",
+      choices: ["1. 荒野の七人", "2. 夕陽のガンマン", "3. シェーン"],
+      answer: 0,
+      explanation: "正解は「1. 荒野の七人」です。黒澤明監督の『七人の侍』を原案としており、勇壮なテーマ曲とともに今も愛されています。"
+    },
+    {
+      question: "広大な開拓地の牧場を舞台に、流れ者のガンマンと少年の交流を描いた西部劇の古典的名作はどれでしょう？",
+      choices: ["1. 赤い河", "2. シェーン", "3. 真昼の決闘"],
+      answer: 1,
+      explanation: "正解は「2. シェーン」です。「シェーン、カムバック！」と少年が叫ぶラストシーンは、映画史に残る名場面として有名です。"
+    },
+    {
+      question: "魔法の傘を持った不思議な乳母メリーがやってきて、バンクス家の子どもたちを導くファンタジー映画はどれでしょう？",
+      choices: ["1. メリー・ポピンズ", "2. ピーター・パン", "3. 不思議の国のアリス"],
+      answer: 0,
+      explanation: "正解は「1. メリー・ポピンズ」です。「チム・チム・チェリー」や「スーパーカリフラジリスティックエクスピアリドーシャス」など楽しい歌が満載です。"
+    },
+    {
+      question: "ジェームズ・ディーンが赤いジャンパー姿で若者の葛藤を演じ、伝説となった青春映画はどれでしょう？",
+      choices: ["1. エデンの東", "2. 理由なき反抗", "3. ジャイアンツ"],
+      answer: 1,
+      explanation: "正解は「2. 理由なき反抗」です。若くして亡くなったジェームズ・ディーンの魅力とともに、今も語り継がれる一本です。"
+    },
+    {
+      question: "エリザベス・テイラーが主演し、豪華な衣装やセットでも大きな話題となった古代エジプトの歴史大作はどれでしょう？",
+      choices: ["1. クレオパトラ", "2. サムソンとデリラ", "3. 聖衣"],
+      answer: 0,
+      explanation: "正解は「1. クレオパトラ」です。華やかな美術や衣装の数々に、当時の映画ファンも目を奪われました。"
+    },
+    {
+      question: "ワーレン・ビーティとフェイ・ダナウェイが主演し、1930年代の逃避行を描いてファッションも話題になった映画はどれでしょう？",
+      choices: ["1. 俺たちに明日はない", "2. 卒業", "3. 追憶"],
+      answer: 0,
+      explanation: "正解は「1. 俺たちに明日はない」です。二人の装いを真似する人も多く、昭和40年代の洋画ブームを盛り上げた作品です。"
+    },
+    {
+      question: "砂漠の戦いを壮大なスケールで描き、ピーター・オトゥールが主演を務めた歴史スペクタクル映画はどれでしょう？",
+      choices: ["1. 戦艦ポチョムキン", "2. アラビアのロレンス", "3. 巴里は燃えているか"],
+      answer: 1,
+      explanation: "正解は「2. アラビアのロレンス」です。果てしなく広がる砂漠の風景と壮大な音楽が、映画館の大きなスクリーンにぴったりでした。"
+    },
+    {
+      question: "ウォータールーの戦いなど、19世紀初頭のヨーロッパを舞台にナポレオンの時代を描いた大作映画はどれでしょう？",
+      choices: ["1. ワーテルロー", "2. 戦争と平和", "3. レ・ミゼラブル"],
+      answer: 1,
+      explanation: "正解は「2. 戦争と平和」です。文豪トルストイの小説をもとにした重厚なドラマで、長い上映時間ながら見応え十分の大作でした。"
+    },
+    {
+      question: "昭和45年（1970年）の大阪万博の頃にも話題となり、戦場の移動野戦病院の軍医たちのユーモアを描いたコメディ映画はどれでしょう？",
+      choices: ["1. マッシュ（M*A*S*H）", "2. キャッチ22", "3. 十二人の怒れる男"],
+      answer: 0,
+      explanation: "正解は「1. マッシュ（M*A*S*H）」です。皮肉と笑いを交えた独特のテンポが話題を呼び、映画ファンの間でも人気を集めました。"
+    }
+  ];
+
+  let currentQuestionIndex = 0;
+  let score = 0;
+
+  const progressText = document.getElementById("progress-text");
+  const questionText = document.getElementById("question-text");
+  const choicesContainer = document.getElementById("choices-container");
+  const resultArea = document.getElementById("result-area");
+  const judgeMark = document.getElementById("judge-mark");
+  const explanationText = document.getElementById("explanation-text");
+  const nextBtn = document.getElementById("next-btn");
+  const quizArea = document.getElementById("quiz-area");
+  const finalArea = document.getElementById("final-area");
+  const scoreText = document.getElementById("score-text");
+
+  // 問題の表示
+  function loadQuestion() {
+    resultArea.style.display = "none";
+    choicesContainer.innerHTML = "";
+
+    const currentQuiz = quizData[currentQuestionIndex];
+    progressText.textContent = `第 ${currentQuestionIndex + 1} 問 / 全 ${quizData.length} 問`;
+    questionText.textContent = currentQuiz.question;
+
+    currentQuiz.choices.forEach((choice, index) => {
+      const button = document.createElement("button");
+      button.textContent = choice;
+      button.className = "choice-btn";
+      button.onclick = () => selectAnswer(index);
+      choicesContainer.appendChild(button);
+    });
+  }
+
+  // 答えを選んだときの処理
+  function selectAnswer(selectedIndex) {
+    const currentQuiz = quizData[currentQuestionIndex];
+    const buttons = choicesContainer.querySelectorAll(".choice-btn");
+
+    buttons.forEach((btn, idx) => {
+      btn.disabled = true;
+      if (idx === currentQuiz.answer) {
+        btn.style.backgroundColor = "#fed7d7";
+        btn.style.borderColor = "#e53e3e";
+      }
+    });
+
+    resultArea.className = "result-area";
+    if (selectedIndex === currentQuiz.answer) {
+      playCorrectSound(); // 正解音を鳴らす
+      score++;
+      judgeMark.textContent = "〇 大正解！";
+      judgeMark.className = "judge-mark mark-correct";
+      resultArea.classList.add("result-correct");
+    } else {
+      playWrongSound(); // 不正解音を鳴らす
+      judgeMark.textContent = "? 残念！";
+      judgeMark.className = "judge-mark mark-wrong";
+      resultArea.classList.add("result-wrong");
+    }
+
+    explanationText.textContent = currentQuiz.explanation;
+    resultArea.style.display = "block";
+
+    if (currentQuestionIndex === quizData.length - 1) {
+      nextBtn.textContent = "結果を見る";
+    } else {
+      nextBtn.textContent = "次の問題へ進む";
+    }
+  }
+
+  // 次の問題へ
+  function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < quizData.length) {
+      loadQuestion();
+    } else {
+      showFinalScore();
+    }
+  }
+
+  // 最終結果の表示
+  function showFinalScore() {
+    quizArea.style.display = "none";
+    finalArea.style.display = "block";
+    scoreText.textContent = `全 ${quizData.length} 問中、${score} 問正解でした！`;
+  }
+
+  // 最初からやり直す
+  function restartQuiz() {
+    currentQuestionIndex = 0;
+    score = 0;
+    finalArea.style.display = "none";
+    quizArea.style.display = "block";
+    loadQuestion();
+  }
+
+  // 初回読み込み
+  loadQuestion();
+</script>
+
+</body>
+</html>
