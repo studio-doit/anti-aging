@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>昭和の政治経済画 思い出しクイズ（効果音付き）</title>
+
+
+<!--コードの後半にある const quizData = [ ... ]; の中身を書き換えるだけで、
+
+問題数を10問でも20問でも自由に増やせます
+
+（answer の数字は、1番目が 0、2番目が 1、3番目が 2 に対応しています）。
+
+
+-->
+
+  <style>
+    /* 全体のスタイル：目に優しく読みやすい配色と大きな文字 */
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background-color: #fdfaf2; /* 落ち着いた生成り色 */
+      color: #222222;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 650px;
+      width: 100%;
+      background-color: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      border: 2px solid #d4c5a9;
+    }
+
+    h1 {
+      font-size: 26px;
+      text-align: center;
+      color: #5c3a21;
+      border-bottom: 3px solid #d4c5a9;
+      padding-bottom: 12px;
+      margin-top: 0;
+    }
+
+    .progress {
+      font-size: 20px;
+      font-weight: bold;
+      color: #666666;
+      margin-bottom: 12px;
+    }
+
+    .question-text {
+      font-size: 24px;
+      font-weight: bold;
+      line-height: 1.5;
+      margin-bottom: 24px;
+      background-color: #f4efe6;
+      padding: 18px;
+      border-radius: 10px;
+    }
+
+    /* 3択ボタン：押し間違いを防ぐため大きく間隔を広く */
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .choice-btn {
+      font-size: 22px;
+      font-weight: bold;
+      padding: 18px 20px;
+      background-color: #ffffff;
+      color: #1a365d;
+      border: 3px solid #2b6cb0;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.2s;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      background-color: #ebf8ff;
+    }
+
+    .choice-btn:disabled {
+      cursor: default;
+      opacity: 0.85;
+    }
+
+    /* 結果と解説エリア */
+    .result-area {
+      margin-top: 24px;
+      padding: 20px;
+      border-radius: 12px;
+      display: none;
+    }
+
+    .result-correct {
+      background-color: #fff5f5;
+      border: 3px solid #e53e3e;
+    }
+
+    .result-wrong {
+      background-color: #ebf8ff;
+      border: 3px solid #3182ce;
+    }
+
+    .judge-mark {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+
+    .mark-correct {
+      color: #e53e3e; /* 正解の赤 */
+    }
+
+    .mark-wrong {
+      color: #2b6cb0; /* 不正解の青 */
+    }
+
+    .explanation {
+      font-size: 20px;
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    /* 次へ進む・やり直すボタン */
+    .next-btn {
+      width: 100%;
+      font-size: 22px;
+      font-weight: bold;
+      padding: 18px;
+      background-color: #2f855a;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .next-btn:hover {
+      background-color: #276749;
+    }
+
+    /* 最終スコア画面 */
+    .final-area {
+      text-align: center;
+      display: none;
+    }
+
+    .score-text {
+      font-size: 28px;
+      font-weight: bold;
+      color: #5c3a21;
+      margin: 24px 0;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>昭和の政治経済 思い出しクイズ</h1>
+
+  <!-- クイズ出題エリア -->
+  <div id="quiz-area">
+    <div class="progress" id="progress-text">第 1 問 / 全 5 問</div>
+    <div class="question-text" id="question-text">ここに問題が表示されます</div>
+    <div class="choices" id="choices-container"></div>
+
+    <!-- 〇?と解説の表示エリア -->
+    <div class="result-area" id="result-area">
+      <div class="judge-mark" id="judge-mark"></div>
+      <div class="explanation" id="explanation-text"></div>
+      <button class="next-btn" id="next-btn" onclick="nextQuestion()">次の問題へ進む</button>
+    </div>
+  </div>
+
+  <!-- 最終結果エリア -->
+  <div class="final-area" id="final-area">
+    <div class="score-text" id="score-text"></div>
+    <p style="font-size: 20px; line-height: 1.6; margin-bottom: 24px;">
+      そういえば、そんなことありましたね、懐かしい、当時の思い出は蘇りましたか？<br>ぜひ周りの方ともお話ししてみてくださいね。
+    </p>
+    <button class="next-btn" onclick="restartQuiz()">もう一度最初から遊ぶ</button>
+  </div>
+
+
+<br>
+<center><img src="
+https://doit-st.jp/mobile/image/S-logo-studiodoit.png"></center>
+
+</div>
+
+
+
+<script>
+  // --- 効果音を作るプログラム（外部の音声ファイル不要） ---
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  // 正解音「ピンポーン♪」
+  function playCorrectSound() {
+    initAudio();
+    const now = audioCtx.currentTime;
+
+    // 1音目「ピン」（高いミ：659.25Hz）
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(659.25, now);
+    gain1.gain.setValueAtTime(0.3, now);
+    gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    osc1.connect(gain1);
+    gain1.connect(audioCtx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.3);
+
+    // 2音目「ポーン」（高いド：523.25Hz）
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(523.25, now + 0.18);
+    gain2.gain.setValueAtTime(0.3, now + 0.18);
+    gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+    osc2.start(now + 0.18);
+    osc2.stop(now + 0.8);
+  }
+
+  // 不正解音「ブブー」
+  function playWrongSound() {
+    initAudio();
+    const now = audioCtx.currentTime;
+
+    // 1回目「ブッ」（低い音：140Hz）
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+    osc1.type = 'sawtooth'; // ブザーらしい音色
+    osc1.frequency.setValueAtTime(140, now);
+    gain1.gain.setValueAtTime(0.2, now);
+    gain1.gain.linearRampToValueAtTime(0.01, now + 0.15);
+    osc1.connect(gain1);
+    gain1.connect(audioCtx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.15);
+
+    // 2回目「ブー」（低い音：140Hz）
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.type = 'sawtooth';
+    osc2.frequency.setValueAtTime(140, now + 0.22);
+    gain2.gain.setValueAtTime(0.2, now + 0.22);
+    gain2.gain.linearRampToValueAtTime(0.01, now + 0.55);
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+    osc2.start(now + 0.22);
+    osc2.stop(now + 0.55);
+  }
+  // ----------------------------------------------------
+
+  // クイズのデータ
+const quizData = [
+    {
+      question: "昭和21年（1946年）に公布され、翌年5月3日に施行された日本の新しい国のきまりは何でしょう？",
+      choices: ["1. 日本国憲法", "2. 教育基本法", "3. 労働基準法"],
+      answer: 0,
+      explanation: "正解は「1. 日本国憲法」です。5月3日は「憲法記念日」として祝日になり、戦後の新しい日本の出発点となりました。"
+    },
+    {
+      question: "昭和21年（1946年）4月の戦後初の総選挙で、日本で初めて実現したことは何でしょう？",
+      choices: ["1. 満18歳からの投票", "2. 女性の参政権（女性も投票できること）", "3. インターネット投票"],
+      answer: 1,
+      explanation: "正解は「2. 女性の参政権」です。この選挙で多くの女性が初めて投票所に足を運び、39人の女性国会議員が誕生しました。"
+    },
+    {
+      question: "昭和26年（1951年）にサンフランシスコ平和条約に調印し、戦後の日本が国際社会に復帰する道を開いた当時の首相は誰でしょう？",
+      choices: ["1. 吉田茂", "2. 鳩山一郎", "3. 岸信介"],
+      answer: 0,
+      explanation: "正解は「1. 吉田茂」さんです。葉巻をくわえた姿や白足袋のスタイルでも親しまれ、「ワンマン宰相」と呼ばれました。"
+    },
+    {
+      question: "昭和31年（1956年）の経済白書に書かれ、その年の流行語にもなった有名な言葉は「もはや〇〇ではない」。〇〇に入る言葉は？",
+      choices: ["1. 貧乏", "2. 戦後", "3. 昔"],
+      answer: 1,
+      explanation: "正解は「2. 戦後（もはや戦後ではない）」です。戦後の復興が終わり、これから日本経済が大きく成長していく勢いを表した言葉です。"
+    },
+    {
+      question: "昭和31年（1956年）、戦後の日本が国際社会の一員として正式に加盟を果たした世界の組織は何でしょう？",
+      choices: ["1. 国際連合（国連）", "2. ヨーロッパ連合（EU）", "3. 北大西洋条約機構（NATO）"],
+      answer: 0,
+      explanation: "正解は「1. 国際連合（国連）」です。ニューヨークの国連本部に日の丸が掲げられ、日本の国際復帰の象徴となりました。"
+    },
+    {
+      question: "昭和33年（1958年）に発行された、聖徳太子の肖像が描かれた日本初のお札はいくら札でしょう？",
+      choices: ["1. 千円札", "2. 五千円札", "3. 一万円札"],
+      answer: 2,
+      explanation: "正解は「3. 一万円札」です。聖徳太子の一万円札は長年親しまれ、高度経済成長とともに日本経済のシンボルとなりました。"
+    },
+    {
+      question: "昭和34年（1959年）から始まり、お年寄りや障害のある人などの暮らしを支えるために作られた国の制度は何でしょう？",
+      choices: ["1. 国民年金制度", "2. ふるさと納税制度", "3. 介護保険制度"],
+      answer: 0,
+      explanation: "正解は「1. 国民年金制度」です。昭和36年（1961年）には国民皆保険・皆年金が整い、誰もが安心できる社会づくりが進みました。"
+    },
+    {
+      question: "昭和35年（1960年）に池田勇人首相が打ち出し、10年間で国民の収入を2倍にしようと掲げた経済政策は何でしょう？",
+      choices: ["1. 所得倍増計画", "2. 日本列島改造論", "3. クールビズ計画"],
+      answer: 0,
+      explanation: "正解は「1. 所得倍増計画」です。この目標を上回るスピードで日本経済は急成長し、テレビや洗濯機などの家電が一気に広まりました。"
+    },
+    {
+      question: "昭和30年代の高度経済成長期に、家庭の「三種の神器」と呼ばれて憧れの的になった家電製品は、白黒テレビ・洗濯機とあと1つは何でしょう？",
+      choices: ["1. 冷蔵庫", "2. 電子レンジ", "3. エアコン"],
+      answer: 0,
+      explanation: "正解は「1. 冷蔵庫」です。テレビ・洗濯機・冷蔵庫の3つは、豊かな暮らしの象徴として多くの家庭で買い揃えられました。"
+    },
+    {
+      question: "昭和39年（1964年）10月1日、東京オリンピックの直前に開業した、東京と新大阪を結ぶ夢の超特急は何でしょう？",
+      choices: ["1. 東海道新幹線", "2. 東北新幹線", "3. 山陽新幹線"],
+      answer: 0,
+      explanation: "正解は「1. 東海道新幹線」です。東京・新大阪間を約4時間（翌年には3時間10分）で結び、日本の交通と経済を大きく変えました。"
+    },
+    {
+      question: "昭和39年（1964年）10月にアジアで初めて開催され、日本中が熱狂した国際的なスポーツの祭典は何でしょう？",
+      choices: ["1. 東京オリンピック", "2. 札幌オリンピック", "3. 大阪万博"],
+      answer: 0,
+      explanation: "正解は「1. 東京オリンピック」です。カラーテレビの普及や首都高速道路の整備など、街の様子も大きく生まれ変わりました。"
+    },
+    {
+      question: "昭和40年代（1960年代後半）に、新しい時代の「3C（新・三種の神器）」と呼ばれた憧れの品物は、カラーテレビ・クーラーとあと1つは何でしょう？",
+      choices: ["1. カー（自家用車）", "2. カメラ", "3. コンピュータ"],
+      answer: 0,
+      explanation: "正解は「1. カー（自家用車）」です。マイカー時代が到来し、家族でドライブや旅行に出かける光景が身近になりました。"
+    },
+    {
+      question: "昭和43年（1968年）に、日本の国民総生産（GNP）が西ドイツを抜いて資本主義国で世界第何位の経済大国になったでしょう？",
+      choices: ["1. 第1位", "2. 第2位", "3. 第3位"],
+      answer: 1,
+      explanation: "正解は「2. 第2位」です。アメリカに次ぐ世界第2位の経済大国となり、戦後の焼け野原からの奇跡の復興として世界中から注目されました。"
+    },
+    {
+      question: "昭和45年（1970年）に「人類の進歩と調和」をテーマに開催され、太陽の塔がシンボルとなったイベントは何でしょう？",
+      choices: ["1. 大阪万博（日本万国博覧会）", "2. 沖縄海洋博", "3. つくば科学万博"],
+      answer: 0,
+      explanation: "正解は「1. 大阪万博（日本万国博覧会）」です。約6,400万人もの人が訪れ、月の石や動く歩道などに多くの人が胸を躍らせました。"
+    },
+    {
+      question: "昭和47年（1972年）5月15日、戦後アメリカの統治下にあったどの地域が日本に返還されたでしょう？",
+      choices: ["1. 沖縄", "2. 北海道", "3. 佐渡島"],
+      answer: 0,
+      explanation: "正解は「1. 沖縄」です。戦後27年を経て沖縄の祖国復帰が実現し、日本中が大きな喜びに包まれました。"
+    },
+    {
+      question: "昭和47年（1972年）に田中角栄首相が打ち出し、新幹線や高速道路網を全国に広げて地方を活性化しようとした構想は何でしょう？",
+      choices: ["1. 日本列島改造論", "2. 所得倍増計画", "3. ふるさと創生論"],
+      answer: 0,
+      explanation: "正解は「1. 日本列島改造論」です。地方の工業化や交通網の整備が進められ、当時の大ベストセラーにもなりました。"
+    },
+    {
+      question: "昭和47年（1972年）9月、田中角栄首相が北京を訪問して調印し、中国との国交を回復させた出来事は何でしょう？",
+      choices: ["1. 日中国交正常化", "2. 日韓基本条約", "3. 日ソ共同宣言"],
+      answer: 0,
+      explanation: "正解は「1. 日中国交正常化」です。この友好の証として上野動物園にジャイアントパンダのカンカンとランランがやってきました。"
+    },
+    {
+      question: "昭和48年（1973年）に中東戦争をきっかけに原油価格が高騰し、スーパーからトイレットペーパーや洗剤が消える騒ぎとなった出来事は何でしょう？",
+      choices: ["1. オイルショック（石油危機）", "2. リーマンショック", "3. ドルショック"],
+      answer: 0,
+      explanation: "正解は「1. オイルショック（石油危機）」です。物価が急上昇して「狂乱物価」と呼ばれ、省エネや節約が呼びかけられました。"
+    },
+    {
+      question: "昭和30年代から40年代にかけて、地方の中学校や高校を卒業した若者たちが集団で東京や大阪などの都市部へ就職しに行った列車は何と呼ばれたでしょう？",
+      choices: ["1. 集団就職列車", "2. 銀河鉄道", "3. 寝台特急"],
+      answer: 0,
+      explanation: "正解は「1. 集団就職列車」です。若者たちは「金の卵」と呼ばれ、高度経済成長の現場を力強く支えました。"
+    },
+    {
+      question: "昭和39年（1964年）から昭和47年（1972年）まで、7年8か月にわたり連続在任記録を作り、沖縄返還などを成し遂げた首相は誰でしょう？",
+      choices: ["1. 佐藤栄作", "2. 福田赳夫", "3. 三木武夫"],
+      answer: 0,
+      explanation: "正解は「1. 佐藤栄作」さんです。非核三原則の提唱や沖縄返還の功績により、昭和49年（1974年）に日本人初のノーベル平和賞を受賞しました。"
+    }
+  ];
+
+  let currentQuestionIndex = 0;
+  let score = 0;
+
+  const progressText = document.getElementById("progress-text");
+  const questionText = document.getElementById("question-text");
+  const choicesContainer = document.getElementById("choices-container");
+  const resultArea = document.getElementById("result-area");
+  const judgeMark = document.getElementById("judge-mark");
+  const explanationText = document.getElementById("explanation-text");
+  const nextBtn = document.getElementById("next-btn");
+  const quizArea = document.getElementById("quiz-area");
+  const finalArea = document.getElementById("final-area");
+  const scoreText = document.getElementById("score-text");
+
+  // 問題の表示
+  function loadQuestion() {
+    resultArea.style.display = "none";
+    choicesContainer.innerHTML = "";
+
+    const currentQuiz = quizData[currentQuestionIndex];
+    progressText.textContent = `第 ${currentQuestionIndex + 1} 問 / 全 ${quizData.length} 問`;
+    questionText.textContent = currentQuiz.question;
+
+    currentQuiz.choices.forEach((choice, index) => {
+      const button = document.createElement("button");
+      button.textContent = choice;
+      button.className = "choice-btn";
+      button.onclick = () => selectAnswer(index);
+      choicesContainer.appendChild(button);
+    });
+  }
+
+  // 答えを選んだときの処理
+  function selectAnswer(selectedIndex) {
+    const currentQuiz = quizData[currentQuestionIndex];
+    const buttons = choicesContainer.querySelectorAll(".choice-btn");
+
+    buttons.forEach((btn, idx) => {
+      btn.disabled = true;
+      if (idx === currentQuiz.answer) {
+        btn.style.backgroundColor = "#fed7d7";
+        btn.style.borderColor = "#e53e3e";
+      }
+    });
+
+    resultArea.className = "result-area";
+    if (selectedIndex === currentQuiz.answer) {
+      playCorrectSound(); // 正解音を鳴らす
+      score++;
+      judgeMark.textContent = "〇 大正解！";
+      judgeMark.className = "judge-mark mark-correct";
+      resultArea.classList.add("result-correct");
+    } else {
+      playWrongSound(); // 不正解音を鳴らす
+      judgeMark.textContent = "? 残念！";
+      judgeMark.className = "judge-mark mark-wrong";
+      resultArea.classList.add("result-wrong");
+    }
+
+    explanationText.textContent = currentQuiz.explanation;
+    resultArea.style.display = "block";
+
+    if (currentQuestionIndex === quizData.length - 1) {
+      nextBtn.textContent = "結果を見る";
+    } else {
+      nextBtn.textContent = "次の問題へ進む";
+    }
+  }
+
+  // 次の問題へ
+  function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < quizData.length) {
+      loadQuestion();
+    } else {
+      showFinalScore();
+    }
+  }
+
+  // 最終結果の表示
+  function showFinalScore() {
+    quizArea.style.display = "none";
+    finalArea.style.display = "block";
+    scoreText.textContent = `全 ${quizData.length} 問中、${score} 問正解でした！`;
+  }
+
+  // 最初からやり直す
+  function restartQuiz() {
+    currentQuestionIndex = 0;
+    score = 0;
+    finalArea.style.display = "none";
+    quizArea.style.display = "block";
+    loadQuestion();
+  }
+
+  // 初回読み込み
+  loadQuestion();
+</script>
+
+</body>
+</html>
