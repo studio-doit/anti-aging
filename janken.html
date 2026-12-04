@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>じゃんけんスロットマシン</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: M PLUS Rounded 1c (親しみやすく視認性の高い丸ゴシック) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fed7aa 100%);
+            min-height: 100vh;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* スロット筐体の光沢と立体感 */
+        .slot-cabinet {
+            background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 
+                0 12px 24px -4px rgba(185, 28, 28, 0.35),
+                inset 0 4px 6px rgba(255, 255, 255, 0.4),
+                inset 0 -6px 10px rgba(127, 29, 29, 0.5);
+            border: 4px solid #fbbf24;
+        }
+
+        /* スロット窓の奥行きとガラス反射 */
+        .slot-window {
+            background: #ffffff;
+            box-shadow: 
+                inset 0 12px 18px -6px rgba(0, 0, 0, 0.35),
+                inset 0 -12px 18px -6px rgba(0, 0, 0, 0.35),
+                0 0 0 4px #b45309;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .slot-window::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(0, 0, 0, 0.12) 0%,
+                rgba(255, 255, 255, 0.15) 25%,
+                rgba(255, 255, 255, 0) 50%,
+                rgba(0, 0, 0, 0.15) 100%
+            );
+            pointer-events: none;
+        }
+
+        /* リールアイテムのモーションブラー風演出 */
+        .reel-blur {
+            filter: blur(1.5px);
+            transform: scaleY(1.08);
+        }
+
+        /* 選択ボタンの立体アーケード風スタイル */
+        .hand-btn {
+            transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.1s ease, filter 0.15s ease;
+        }
+        .hand-btn:not(:disabled):hover {
+            transform: translateY(-3px);
+        }
+        .hand-btn:not(:disabled):active {
+            transform: translateY(4px);
+        }
+        .hand-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: translateY(2px);
+        }
+
+        .btn-rock {
+            background: linear-gradient(180deg, #f87171 0%, #ef4444 100%);
+            box-shadow: 0 6px 0 #b91c1c, 0 10px 15px rgba(185, 28, 28, 0.25);
+        }
+        .btn-rock:not(:disabled):active {
+            box-shadow: 0 2px 0 #b91c1c, 0 4px 6px rgba(185, 28, 28, 0.25);
+        }
+
+        .btn-scissors {
+            background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+            box-shadow: 0 6px 0 #b45309, 0 10px 15px rgba(180, 83, 9, 0.25);
+        }
+        .btn-scissors:not(:disabled):active {
+            box-shadow: 0 2px 0 #b45309, 0 4px 6px rgba(180, 83, 9, 0.25);
+        }
+
+        .btn-paper {
+            background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
+            box-shadow: 0 6px 0 #1d4ed8, 0 10px 15px rgba(29, 78, 216, 0.25);
+        }
+        .btn-paper:not(:disabled):active {
+            box-shadow: 0 2px 0 #1d4ed8, 0 4px 6px rgba(29, 78, 216, 0.25);
+        }
+
+        /* 結果表示のポップアップアニメーション */
+        @keyframes popResult {
+            0% { transform: scale(0.6); opacity: 0; }
+            70% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popResult 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* 勝利時のキラキラ光彩 */
+        @keyframes winPulse {
+            0%, 100% { box-shadow: 0 0 0 4px #fbbf24, 0 0 20px rgba(251, 191, 36, 0.6); }
+            50% { box-shadow: 0 0 0 6px #f59e0b, 0 0 35px rgba(245, 158, 11, 0.9); }
+        }
+        .win-glow {
+            animation: winPulse 1.2s infinite;
+        }
+
+        /* ランプの点滅 */
+        @keyframes lampBlink {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.9); }
+        }
+        .lamp-active {
+            animation: lampBlink 0.4s infinite alternate;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-6 text-slate-800">
+
+    <!-- メインゲームコンテナ -->
+    <main class="w-full max-w-lg bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl border-4 border-amber-300 p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
+        
+        <!-- ヘッダー：タイトルと音声切り替え -->
+        <header class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl" aria-hidden="true">🎰</span>
+                <h1 class="text-xl sm:text-2xl font-black tracking-tight text-amber-900">
+                    じゃんけんスロット
+                </h1>
+            </div>
+            
+            <!-- サウンドミュート切り替えボタン -->
+            <button id="soundToggleBtn" type="button" aria-label="効果音のオン・オフ切り替え"
+                class="flex items-center gap-1.5 px-3 py-2 rounded-full bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 font-bold text-sm transition shadow-sm border border-amber-300">
+                <span id="soundIcon" class="text-lg">🔊</span>
+                <span id="soundText">音あり</span>
+            </button>
+        </header>
+
+        <!-- スコアボード -->
+        <section aria-label="戦績スコアボード" class="bg-slate-100 rounded-2xl p-3 border-2 border-slate-200">
+            <div class="grid grid-cols-4 gap-2 text-center">
+                <div class="bg-white rounded-xl py-2 px-1 shadow-sm border border-rose-100">
+                    <div class="text-xs font-bold text-rose-600">勝ち</div>
+                    <div id="winCount" class="text-xl sm:text-2xl font-black text-slate-800">0</div>
+                </div>
+                <div class="bg-white rounded-xl py-2 px-1 shadow-sm border border-blue-100">
+                    <div class="text-xs font-bold text-blue-600">負け</div>
+                    <div id="loseCount" class="text-xl sm:text-2xl font-black text-slate-800">0</div>
+                </div>
+                <div class="bg-white rounded-xl py-2 px-1 shadow-sm border border-amber-100">
+                    <div class="text-xs font-bold text-amber-600">あいこ</div>
+                    <div id="drawCount" class="text-xl sm:text-2xl font-black text-slate-800">0</div>
+                </div>
+                <div class="bg-amber-50 rounded-xl py-2 px-1 shadow-sm border border-amber-300">
+                    <div class="text-xs font-bold text-amber-700">🔥 連勝</div>
+                    <div id="streakCount" class="text-xl sm:text-2xl font-black text-amber-600">0</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- コンピュータ側スロットマシン領域 -->
+        <section aria-label="コンピュータの手" class="slot-cabinet rounded-3xl p-4 sm:p-5 flex flex-col items-center relative">
+            <!-- 上部装飾ランプ -->
+            <div class="flex items-center justify-between w-full px-2 mb-2">
+                <div class="flex gap-1.5">
+                    <span class="lamp w-3 h-3 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047] lamp-active"></span>
+                    <span class="lamp w-3 h-3 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047] lamp-active" style="animation-delay: 0.2s;"></span>
+                </div>
+                <span class="text-white font-extrabold text-sm sm:text-base tracking-wider drop-shadow">
+                    コンピュータ
+                </span>
+                <div class="flex gap-1.5">
+                    <span class="lamp w-3 h-3 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047] lamp-active" style="animation-delay: 0.2s;"></span>
+                    <span class="lamp w-3 h-3 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047] lamp-active"></span>
+                </div>
+            </div>
+
+            <!-- スロットリール窓 -->
+            <div id="slotWindow" class="slot-window w-44 h-36 sm:w-52 sm:h-40 rounded-2xl flex flex-col items-center justify-center my-1">
+                <!-- 回転するリール本体 -->
+                <div id="reelDisplay" class="flex flex-col items-center justify-center transition-transform duration-75">
+                    <span id="cpuEmoji" class="text-6xl sm:text-7xl leading-none select-none">✊</span>
+                    <span id="cpuLabel" class="mt-1.5 text-lg sm:text-xl font-black text-slate-700 tracking-wide">ぐう</span>
+                </div>
+            </div>
+
+            <!-- スロット下部ステータス -->
+            <div class="mt-2 bg-red-900/60 text-amber-200 text-xs sm:text-sm font-bold px-4 py-1 rounded-full">
+                <span id="slotStatusText">回転中！下から手を選んでストップ！</span>
+            </div>
+        </section>
+
+        <!-- 勝負結果＆プレイヤー選択表示エリア -->
+        <section aria-live="polite" class="min-h-[88px] flex flex-col items-center justify-center bg-amber-50/90 rounded-2xl border-2 border-amber-200 p-3 text-center">
+            <!-- 初期メッセージ -->
+            <p id="promptText" class="text-base sm:text-lg font-extrabold text-amber-900">
+                「ぐう」「チョキ」「パー」のどれかを押してね！
+            </p>
+
+            <!-- 結果表示（勝負後に表示） -->
+            <div id="resultContainer" class="hidden flex-col items-center gap-1 w-full">
+                <div class="text-sm font-bold text-slate-600 flex items-center justify-center gap-2">
+                    <span>あなた: <strong id="playerChoiceText" class="text-slate-900 text-base">✊ ぐう</strong></span>
+                    <span>VS</span>
+                    <span>CPU: <strong id="cpuChoiceText" class="text-slate-900 text-base">✌️ チョキ</strong></span>
+                </div>
+                <div id="resultBanner" class="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">
+                    あなたの勝ち！
+                </div>
+            </div>
+        </section>
+
+        <!-- プレイヤー操作エリア（手を選ぶボタン / もう一度遊ぶボタン） -->
+        <section aria-label="あなたの選択">
+            <!-- 3つの手ボタン -->
+            <div id="handButtonsGrid" class="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+                <button type="button" data-hand="rock"
+                    class="hand-btn btn-rock rounded-2xl py-3.5 sm:py-4 px-2 flex flex-col items-center justify-center text-white border-2 border-red-300">
+                    <span class="text-4xl sm:text-5xl mb-1 drop-shadow">✊</span>
+                    <span class="text-lg sm:text-xl font-black tracking-wider">ぐう</span>
+                </button>
+
+                <button type="button" data-hand="scissors"
+                    class="hand-btn btn-scissors rounded-2xl py-3.5 sm:py-4 px-2 flex flex-col items-center justify-center text-white border-2 border-amber-200">
+                    <span class="text-4xl sm:text-5xl mb-1 drop-shadow">✌️</span>
+                    <span class="text-lg sm:text-xl font-black tracking-wider">チョキ</span>
+                </button>
+
+                <button type="button" data-hand="paper"
+                    class="hand-btn btn-paper rounded-2xl py-3.5 sm:py-4 px-2 flex flex-col items-center justify-center text-white border-2 border-blue-200">
+                    <span class="text-4xl sm:text-5xl mb-1 drop-shadow">✋</span>
+                    <span class="text-lg sm:text-xl font-black tracking-wider">パー</span>
+                </button>
+            </div>
+
+            <!-- もう一度遊ぶボタン（勝負がついた後に強調表示） -->
+            <div id="playAgainWrapper" class="hidden mt-3">
+                <button id="playAgainBtn" type="button"
+                    class="w-full py-3.5 sm:py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:translate-y-1 text-white font-black text-xl sm:text-2xl shadow-[0_5px_0_#047857] transition flex items-center justify-center gap-2 border-2 border-emerald-300">
+                    <span>🔄</span>
+                    <span>もう一度遊ぶ</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- フッター：スコア確認リセット確認UI -->
+        <footer class="flex items-center justify-between pt-1 border-t border-slate-200 text-xs sm:text-sm text-slate-500">
+            <span>※ ボタンを押すとスロットが止まります</span>
+            
+            <div id="resetControls" class="flex items-center gap-2">
+                <button id="resetScoreBtn" type="button"
+                    class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold transition">
+                    スコアをリセット
+                </button>
+                <!-- インライン確認ボタン（alert/confirm不使用） -->
+                <div id="resetConfirmGroup" class="hidden items-center gap-1.5">
+                    <span class="text-rose-600 font-bold">消去しますか？</span>
+                    <button id="confirmResetYes" type="button"
+                        class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold">
+                        はい
+                    </button>
+                    <button id="confirmResetNo" type="button"
+                        class="px-2.5 py-1 rounded bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold">
+                        いいえ
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        /**
+         * じゃんけんスロットマシン ゲームロジック & Web Audio API サウンドエンジン
+         */
+        (() => {
+            // じゃんけんの手データ定義
+            const HANDS = [
+                { id: 'rock', name: 'ぐう', emoji: '✊' },
+                { id: 'scissors', name: 'チョキ', emoji: '✌️' },
+                { id: 'paper', name: 'パー', emoji: '✋' }
+            ];
+
+            // ゲーム状態管理
+            const state = {
+                isSpinning: true,
+                isStopping: false,
+                currentReelIndex: 0,
+                spinTimerId: null,
+                soundEnabled: true,
+                scores: {
+                    wins: 0,
+                    losses: 0,
+                    draws: 0,
+                    streak: 0
+                }
+            };
+
+            // DOM要素の取得
+            const elements = {
+                soundToggleBtn: document.getElementById('soundToggleBtn'),
+                soundIcon: document.getElementById('soundIcon'),
+                soundText: document.getElementById('soundText'),
+                winCount: document.getElementById('winCount'),
+                loseCount: document.getElementById('loseCount'),
+                drawCount: document.getElementById('drawCount'),
+                streakCount: document.getElementById('streakCount'),
+                slotWindow: document.getElementById('slotWindow'),
+                reelDisplay: document.getElementById('reelDisplay'),
+                cpuEmoji: document.getElementById('cpuEmoji'),
+                cpuLabel: document.getElementById('cpuLabel'),
+                slotStatusText: document.getElementById('slotStatusText'),
+                promptText: document.getElementById('promptText'),
+                resultContainer: document.getElementById('resultContainer'),
+                playerChoiceText: document.getElementById('playerChoiceText'),
+                cpuChoiceText: document.getElementById('cpuChoiceText'),
+                resultBanner: document.getElementById('resultBanner'),
+                handButtons: document.querySelectorAll('.hand-btn'),
+                playAgainWrapper: document.getElementById('playAgainWrapper'),
+                playAgainBtn: document.getElementById('playAgainBtn'),
+                resetScoreBtn: document.getElementById('resetScoreBtn'),
+                resetConfirmGroup: document.getElementById('resetConfirmGroup'),
+                confirmResetYes: document.getElementById('confirmResetYes'),
+                confirmResetNo: document.getElementById('confirmResetNo'),
+                lamps: document.querySelectorAll('.lamp')
+            };
+
+            // ==========================================
+            // Web Audio API 効果音エンジン（外部音声ファイル不要）
+            // ==========================================
+            class SoundEngine {
+                constructor() {
+                    this.ctx = null;
+                }
+
+                // ユーザー操作時にAudioContextを初期化・再開
+                init() {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                }
+
+                // 単音ビープ生成ヘルパー
+                playTone(freq, type, duration, startTimeOffset = 0, volume = 0.15) {
+                    if (!state.soundEnabled) return;
+                    this.init();
+                    if (!this.ctx) return;
+
+                    try {
+                        const now = this.ctx.currentTime + startTimeOffset;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, now);
+
+                        gain.gain.setValueAtTime(volume, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+
+                        osc.start(now);
+                        osc.stop(now + duration);
+                    } catch (e) {
+                        // ブラウザ自動再生制限などのエラーを安全に無視
+                    }
+                }
+
+                // スロット回転中の軽いティック音
+                playTick() {
+                    this.playTone(720, 'triangle', 0.04, 0, 0.04);
+                }
+
+                // リール停止音（ガシャン！という重みのある音）
+                playStop() {
+                    this.playTone(220, 'square', 0.12, 0, 0.16);
+                    this.playTone(140, 'sine', 0.18, 0.02, 0.22);
+                }
+
+                // 勝利ファンファーレ（明るく上昇するメロディ）
+                playWin() {
+                    const notes = [523.25, 659.25, 783.99, 1046.50]; // ド・ミ・ソ・高いド
+                    notes.forEach((freq, idx) => {
+                        this.playTone(freq, 'triangle', 0.18, idx * 0.09, 0.18);
+                    });
+                }
+
+                // 敗北ジングル（下降するコミカルな音）
+                playLose() {
+                    const notes = [392.00, 349.23, 311.13, 261.63]; // ソ・ファ・ミ♭・ド
+                    notes.forEach((freq, idx) => {
+                        this.playTone(freq, 'sawtooth', 0.22, idx * 0.13, 0.11);
+                    });
+                }
+
+                // あいこ音（軽快な2音チャイム）
+                playDraw() {
+                    this.playTone(587.33, 'sine', 0.14, 0, 0.15);     // レ
+                    this.playTone(587.33, 'sine', 0.18, 0.15, 0.15);  // レ
+                }
+            }
+
+            const sound = new SoundEngine();
+
+            // ==========================================
+            // スロットリール制御
+            // ==========================================
+
+            // リール表示の更新
+            function renderReelHand(handObj, isBlurring = false) {
+                elements.cpuEmoji.textContent = handObj.emoji;
+                elements.cpuLabel.textContent = handObj.name;
+                if (isBlurring) {
+                    elements.reelDisplay.classList.add('reel-blur');
+                } else {
+                    elements.reelDisplay.classList.remove('reel-blur');
+                }
+            }
+
+            // スロット連続回転スタート
+            function startSlotSpin() {
+                clearTimeout(state.spinTimerId);
+                state.isSpinning = true;
+                state.isStopping = false;
+
+                // UIリセット
+                elements.slotWindow.classList.remove('win-glow');
+                elements.slotStatusText.textContent = '回転中！下から手を選んでストップ！';
+                elements.promptText.classList.remove('hidden');
+                elements.resultContainer.classList.add('hidden');
+                elements.resultContainer.classList.remove('flex');
+                elements.playAgainWrapper.classList.add('hidden');
+
+                // 手ボタンを有効化
+                elements.handButtons.forEach(btn => {
+                    btn.disabled = false;
+                });
+
+                // ランプ点滅再開
+                elements.lamps.forEach(lamp => lamp.classList.add('lamp-active'));
+
+                // 高速回転ループ（85ms間隔）
+                const spinLoop = () => {
+                    if (!state.isSpinning) return;
+                    state.currentReelIndex = (state.currentReelIndex + 1) % HANDS.length;
+                    renderReelHand(HANDS[state.currentReelIndex], true);
+                    sound.playTick();
+                    state.spinTimerId = setTimeout(spinLoop, 85);
+                };
+
+                spinLoop();
+            }
+
+            // プレイヤーが手を選んだ時の減速〜停止演出
+            function handlePlayerChoice(playerHandId) {
+                if (!state.isSpinning || state.isStopping) return;
+
+                sound.init();
+                state.isSpinning = false;
+                state.isStopping = true;
+                clearTimeout(state.spinTimerId);
+
+                // 手ボタンを無効化（二重押し防止）
+                elements.handButtons.forEach(btn => {
+                    btn.disabled = true;
+                });
+
+                elements.slotStatusText.textContent = 'ストップ！！';
+
+                // コンピュータの最終的な手を完全ランダムで決定
+                const finalCpuIndex = Math.floor(Math.random() * HANDS.length);
+                const finalCpuHand = HANDS[finalCpuIndex];
+                const playerHand = HANDS.find(h => h.id === playerHandId);
+
+                // 減速ステップ演出（2コマゆっくり進めてから目的の手でピタッと止める）
+                const step1Index = (finalCpuIndex + 1) % HANDS.length;
+                const step2Index = (finalCpuIndex + 2) % HANDS.length;
+
+                // 1コマ目減速
+                renderReelHand(HANDS[step1Index], true);
+                sound.playTick();
+
+                setTimeout(() => {
+                    // 2コマ目減速
+                    renderReelHand(HANDS[step2Index], false);
+                    sound.playTick();
+
+                    setTimeout(() => {
+                        // 最終停止！
+                        state.currentReelIndex = finalCpuIndex;
+                        renderReelHand(finalCpuHand, false);
+
+                        // バウンスアニメーション
+                        elements.reelDisplay.style.transform = 'scale(1.18)';
+                        setTimeout(() => {
+                            elements.reelDisplay.style.transform = 'scale(1)';
+                        }, 140);
+
+                        sound.playStop();
+                        state.isStopping = false;
+
+                        // 勝敗判定へ
+                        evaluateMatch(playerHand, finalCpuHand);
+                    }, 130);
+                }, 100);
+            }
+
+            // ==========================================
+            // 勝敗判定・スコア更新
+            // ==========================================
+            function evaluateMatch(playerHand, cpuHand) {
+                let outcome = 'draw'; // 'win' | 'lose' | 'draw'
+
+                if (playerHand.id === cpuHand.id) {
+                    outcome = 'draw';
+                } else if (
+                    (playerHand.id === 'rock' && cpuHand.id === 'scissors') ||
+                    (playerHand.id === 'scissors' && cpuHand.id === 'paper') ||
+                    (playerHand.id === 'paper' && cpuHand.id === 'rock')
+                ) {
+                    outcome = 'win';
+                } else {
+                    outcome = 'lose';
+                }
+
+                // スコア計算と表示設定
+                elements.resultBanner.className = 'text-2xl sm:text-3xl font-black tracking-tight mt-0.5 animate-pop';
+
+                if (outcome === 'win') {
+                    state.scores.wins += 1;
+                    state.scores.streak += 1;
+                    elements.resultBanner.textContent = '🎉 あなたの勝ち！';
+                    elements.resultBanner.classList.add('text-rose-600');
+                    elements.slotStatusText.textContent = 'やったね！大勝利！';
+                    elements.slotWindow.classList.add('win-glow');
+                    setTimeout(() => sound.playWin(), 120);
+                } else if (outcome === 'lose') {
+                    state.scores.losses += 1;
+                    state.scores.streak = 0;
+                    elements.resultBanner.textContent = '😢 コンピュータの勝ち…';
+                    elements.resultBanner.classList.add('text-blue-600');
+                    elements.slotStatusText.textContent = 'ざんねん！次は勝てるよ！';
+                    elements.lamps.forEach(lamp => lamp.classList.remove('lamp-active'));
+                    setTimeout(() => sound.playLose(), 120);
+                } else {
+                    state.scores.draws += 1;
+                    // あいこの場合は連勝記録を維持
+                    elements.resultBanner.textContent = '🤝 あいこ！';
+                    elements.resultBanner.classList.add('text-amber-600');
+                    elements.slotStatusText.textContent = '引き分け！もう一回！';
+                    setTimeout(() => sound.playDraw(), 120);
+                }
+
+                // 対戦内容テキスト更新
+                elements.playerChoiceText.textContent = `${playerHand.emoji} ${playerHand.name}`;
+                elements.cpuChoiceText.textContent = `${cpuHand.emoji} ${cpuHand.name}`;
+
+                // 表示切り替え
+                elements.promptText.classList.add('hidden');
+                elements.resultContainer.classList.remove('hidden');
+                elements.resultContainer.classList.add('flex');
+                elements.playAgainWrapper.classList.remove('hidden');
+
+                updateScoreboardUI();
+            }
+
+            // スコアボード数値の反映
+            function updateScoreboardUI() {
+                elements.winCount.textContent = state.scores.wins;
+                elements.loseCount.textContent = state.scores.losses;
+                elements.drawCount.textContent = state.scores.draws;
+                elements.streakCount.textContent = state.scores.streak;
+            }
+
+            // ==========================================
+            // イベントリスナー登録
+            // ==========================================
+
+            // 「ぐう」「チョキ」「パー」ボタン押下
+            elements.handButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const chosenHand = btn.getAttribute('data-hand');
+                    handlePlayerChoice(chosenHand);
+                });
+            });
+
+            // 「もう一度遊ぶ」ボタン押下
+            elements.playAgainBtn.addEventListener('click', () => {
+                sound.init();
+                startSlotSpin();
+            });
+
+            // サウンド切り替えトグル
+            elements.soundToggleBtn.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                if (state.soundEnabled) {
+                    sound.init();
+                    sound.playDraw();
+                    elements.soundIcon.textContent = '🔊';
+                    elements.soundText.textContent = '音あり';
+                    elements.soundToggleBtn.classList.replace('bg-slate-200', 'bg-amber-100');
+                    elements.soundToggleBtn.classList.replace('text-slate-600', 'text-amber-900');
+                } else {
+                    elements.soundIcon.textContent = '🔇';
+                    elements.soundText.textContent = '消音';
+                    elements.soundToggleBtn.classList.replace('bg-amber-100', 'bg-slate-200');
+                    elements.soundToggleBtn.classList.replace('text-amber-900', 'text-slate-600');
+                }
+            });
+
+            // スコアリセット確認フロー（alert/confirmを使わないインラインUI）
+            elements.resetScoreBtn.addEventListener('click', () => {
+                elements.resetScoreBtn.classList.add('hidden');
+                elements.resetConfirmGroup.classList.remove('hidden');
+                elements.resetConfirmGroup.classList.add('flex');
+            });
+
+            elements.confirmResetNo.addEventListener('click', () => {
+                elements.resetConfirmGroup.classList.add('hidden');
+                elements.resetConfirmGroup.classList.remove('flex');
+                elements.resetScoreBtn.classList.remove('hidden');
+            });
+
+            elements.confirmResetYes.addEventListener('click', () => {
+                state.scores = { wins: 0, losses: 0, draws: 0, streak: 0 };
+                updateScoreboardUI();
+                elements.resetConfirmGroup.classList.add('hidden');
+                elements.resetConfirmGroup.classList.remove('flex');
+                elements.resetScoreBtn.classList.remove('hidden');
+            });
+
+            // キーボードショートカット対応（PC操作の快適性向上: 1/G=ぐう, 2/C=チョキ, 3/P=パー, Space/Enter=もう一度遊ぶ）
+            document.addEventListener('keydown', (e) => {
+                if (e.repeat) return;
+                const key = e.key.toLowerCase();
+                if (state.isSpinning && !state.isStopping) {
+                    if (key === '1' || key === 'g') handlePlayerChoice('rock');
+                    if (key === '2' || key === 'c') handlePlayerChoice('scissors');
+                    if (key === '3' || key === 'p') handlePlayerChoice('paper');
+                } else if (!state.isSpinning && !state.isStopping) {
+                    if (key === ' ' || key === 'enter') {
+                        e.preventDefault();
+                        startSlotSpin();
+                    }
+                }
+            });
+
+            // ゲーム開始（ページ読み込みと同時にスロット回転スタート）
+            startSlotSpin();
+        })();
+    </script>
+</body>
+</html>
