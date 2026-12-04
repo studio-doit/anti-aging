@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>スロット式ジャンケンゲーム</title>
+  <style>
+    body {
+      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      text-align: center;
+      background-color: #f4f7f6;
+      color: #333;
+      margin-top: 30px;
+    }
+    h1 {
+      color: #2c3e50;
+      margin-bottom: 10px;
+    }
+    /* スロット（相手）エリア */
+    #slot-area {
+      margin: 20px auto;
+      padding: 20px;
+      max-width: 360px;
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+      border: 4px solid #e0e6ed;
+    }
+    #slot-area.spinning {
+      border-color: #ff9f43;
+    }
+    .slot-label {
+      font-size: 16px;
+      font-weight: bold;
+      color: #666;
+      margin-bottom: 8px;
+    }
+    #cpu-svg {
+      width: 120px;
+      height: 120px;
+      margin: 0 auto;
+    }
+    #cpu-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #slot-status {
+      margin-top: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      color: #ff7f00;
+      min-height: 22px;
+    }
+    /* 選択ボタンエリア */
+    .buttons {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .hand-btn {
+      background-color: #fff;
+      border: 3px solid #ddd;
+      border-radius: 16px;
+      padding: 14px 18px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.2s, opacity 0.2s;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+    .hand-btn:hover:not(:disabled) {
+      border-color: #ff9f43;
+      transform: translateY(-3px);
+    }
+    .hand-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .hand-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .hand-btn svg {
+      width: 72px;
+      height: 72px;
+      display: block;
+      margin: 0 auto 6px;
+    }
+    .hand-btn span {
+      font-size: 17px;
+      font-weight: bold;
+    }
+    /* 結果表示エリア */
+    #result-area {
+      margin: 24px auto;
+      padding: 18px;
+      max-width: 360px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      min-height: 110px;
+    }
+    #player-choice {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    #player-mini-svg {
+      width: 44px;
+      height: 44px;
+    }
+    #player-mini-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #outcome {
+      font-size: 26px;
+      font-weight: bold;
+    }
+    .win { color: #e74c3c; }
+    .lose { color: #3498db; }
+    .draw { color: #f39c12; }
+    /* もう一回ボタン */
+    #retry-btn {
+      margin-top: 16px;
+      padding: 10px 24px;
+      font-size: 17px;
+      font-weight: bold;
+      color: #fff;
+      background-color: #2ecc71;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(46, 204, 113, 0.3);
+    }
+    #retry-btn:hover {
+      background-color: #27ae60;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>スロットジャンケン！</h1>
+  <p>相手の手が回っているうちに、出す手をタップ！</p>
+
+  <!-- 相手（スロット）エリア -->
+  <div id="slot-area" class="spinning">
+    <div class="slot-label">相手の手</div>
+    <div id="cpu-svg"></div>
+    <div id="slot-status">回転中... 狙ってタップ！</div>
+  </div>
+
+  <!-- プレイヤーの選択ボタン -->
+  <div class="buttons">
+    <button class="hand-btn" id="btn-0" onclick="pickHand(0)">
+      <div id="btn-icon-0"></div>
+      <span>ぐー</span>
+    </button>
+    <button class="hand-btn" id="btn-1" onclick="pickHand(1)">
+      <div id="btn-icon-1"></div>
+      <span>ちょき</span>
+    </button>
+    <button class="hand-btn" id="btn-2" onclick="pickHand(2)">
+      <div id="btn-icon-2"></div>
+      <span>ぱー</span>
+    </button>
+  </div>
+
+  <!-- 結果表示エリア -->
+  <div id="result-area">
+    <div id="player-choice">あなたの手：まだ選んでいません</div>
+    <div id="outcome"></div>
+    <button id="retry-btn" style="display: none;" onclick="startSlot()">もう一回！</button>
+  </div>
+
+  <script>
+    const svgHands = [
+      // 0: ぐー
+      `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="25" y="45" width="70" height="55" rx="22" fill="#ffe0bd"/>
+          <rect x="25" y="35" width="17" height="28" rx="8" fill="#ffcd94"/>
+          <rect x="42" y="32" width="18" height="31" rx="8" fill="#ffcd94"/>
+          <rect x="60" y="33" width="18" height="30" rx="8" fill="#ffcd94"/>
+          <rect x="78" y="37" width="17" height="26" rx="8" fill="#ffcd94"/>
+          <rect x="22" y="56" width="44" height="17" rx="8" fill="#ffe0bd"/>
+        </g>
+      </svg>`,
+
+      // 1: ちょき
+      `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="36" y="12" width="17" height="52" rx="8" transform="rotate(-12 44 45)" fill="#ffe0bd"/>
+          <rect x="64" y="12" width="17" height="52" rx="8" transform="rotate(12 72 45)" fill="#ffe0bd"/>
+          <rect x="28" y="50" width="64" height="52" rx="22" fill="#ffe0bd"/>
+          <rect x="62" y="46" width="16" height="24" rx="8" fill="#ffcd94"/>
+          <rect x="78" y="50" width="15" height="22" rx="7" fill="#ffcd94"/>
+          <rect x="26" y="60" width="40" height="16" rx="8" fill="#ffe0bd"/>
+        </g>
+      </svg>`,
+
+      // 2: ぱー
+      `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="26" y="22" width="15" height="45" rx="7" transform="rotate(-14 33 50)" fill="#ffe0bd"/>
+          <rect x="44" y="13" width="15" height="50" rx="7" transform="rotate(-4 51 50)" fill="#ffe0bd"/>
+          <rect x="62" y="13" width="15" height="50" rx="7" transform="rotate(4 69 50)" fill="#ffe0bd"/>
+          <rect x="79" y="22" width="15" height="44" rx="7" transform="rotate(14 86 50)" fill="#ffe0bd"/>
+          <rect x="12" y="54" width="38" height="15" rx="7" transform="rotate(-32 30 60)" fill="#ffe0bd"/>
+          <rect x="28" y="52" width="64" height="50" rx="22" fill="#ffe0bd"/>
+        </g>
+      </svg>`
+    ];
+
+    const handNames = ["ぐー", "ちょき", "ぱー"];
+
+    let slotTimer = null;     // スロット回転用タイマーID
+    let currentCpuHand = 0;   // 今スロットに表示されている手
+    let isSpinning = false;   // 回転中かどうかのフラグ
+
+    // スロット回転を開始・リセットする関数
+    function startSlot() {
+      clearInterval(slotTimer);
+      isSpinning = true;
+      currentCpuHand = 0;
+
+      document.getElementById("cpu-svg").innerHTML = svgHands[currentCpuHand];
+      document.getElementById("slot-area").classList.add("spinning");
+      document.getElementById("slot-status").textContent = "回転中... 狙ってタップ！";
+
+      // ボタンを有効化
+      for (let i = 0; i < 3; i++) {
+        document.getElementById(`btn-${i}`).disabled = false;
+      }
+
+      // 結果表示を初期化
+      document.getElementById("player-choice").innerHTML = "あなたの手：まだ選んでいません";
+      document.getElementById("outcome").textContent = "";
+      document.getElementById("outcome").className = "";
+      document.getElementById("retry-btn").style.display = "none";
+
+      // 90ミリ秒ごとに 0 → 1 → 2 → 0... と切り替え
+      slotTimer = setInterval(() => {
+        currentCpuHand = (currentCpuHand + 1) % 3;
+        document.getElementById("cpu-svg").innerHTML = svgHands[currentCpuHand];
+      }, 90);
+    }
+
+    // プレイヤーが手を選んだときの処理
+    function pickHand(playerHand) {
+      if (!isSpinning) return;
+
+      // スロット停止
+      clearInterval(slotTimer);
+      isSpinning = false;
+
+      // 連打防止のためボタンを無効化
+      for (let i = 0; i < 3; i++) {
+        document.getElementById(`btn-${i}`).disabled = true;
+      }
+
+      const cpuHand = currentCpuHand;
+      document.getElementById("slot-area").classList.remove("spinning");
+      document.getElementById("slot-status").textContent = `相手は「${handNames[cpuHand]}」でストップ！`;
+
+      // 勝敗判定
+      let outcomeText = "";
+      let outcomeClass = "";
+
+      if (playerHand === cpuHand) {
+        outcomeText = "あいこです！";
+        outcomeClass = "draw";
+      } else if (
+        (playerHand === 0 && cpuHand === 1) ||
+        (playerHand === 1 && cpuHand === 2) ||
+        (playerHand === 2 && cpuHand === 0)
+      ) {
+        outcomeText = "あなたの勝ち！🎉";
+        outcomeClass = "win";
+      } else {
+        outcomeText = "あなたの負け...😢";
+        outcomeClass = "lose";
+      }
+
+      // あなたの手と勝敗を表示
+      document.getElementById("player-choice").innerHTML = `
+        <span>あなたの手：</span>
+        <div id="player-mini-svg">${svgHands[playerHand]}</div>
+        <strong>${handNames[playerHand]}</strong>
+      `;
+
+      const outcomeEl = document.getElementById("outcome");
+      outcomeEl.textContent = outcomeText;
+      outcomeEl.className = outcomeClass;
+
+      // 「もう一回！」ボタンを表示
+      document.getElementById("retry-btn").style.display = "inline-block";
+    }
+
+    // ページ読み込み時にボタンアイコンをセットしてスロット開始
+    window.onload = function() {
+      for (let i = 0; i < 3; i++) {
+        document.getElementById(`btn-icon-${i}`).innerHTML = svgHands[i];
+      }
+      startSlot();
+    };
+  </script>
+
+</body>
+</html>
