@@ -168,8 +168,8 @@
 
   <!-- クイズ出題エリア -->
   <div id="quiz-area">
-    <div class="progress" id="progress-text">第 1 問 / 全 20 問</div>
-    <div class="question-text" id="question-text">ここに問題が表示されます</div>
+    <div class="progress" id="progress-text"></div>
+    <div class="question-text" id="question-text"></div>
     <div class="choices" id="choices-container"></div>
 
     <!-- 〇?と解説の表示エリア -->
@@ -184,7 +184,7 @@
   <div class="final-area" id="final-area">
     <div class="score-text" id="score-text"></div>
     <p style="font-size: 20px; line-height: 1.6; margin-bottom: 24px;">
-      懐かしいシーンや音楽、当時の思い出は蘇りましたか？<br>ぜひ周りの方ともお話ししてみてくださいね。
+      そういえば、そんなことありましたね、懐かしい、当時の思い出は蘇りましたか？<br>ぜひ周りの方ともお話ししてみてくださいね。
     </p>
     <button class="next-btn" onclick="restartQuiz()">もう一度最初から遊ぶ</button>
   </div>
@@ -281,7 +281,7 @@ const quizData = [
       explanation: "正解は「1. 買い物ブギ」です。「♪ワテほんまによう言わんわ?」の軽快な歌いっぷりと力強い歌声で、多くの人に元気を与えました。"
     },
     {
-      question: "昭和24年?25年頃にかけて大ヒットし、藤山一郎さんと奈良光枝さんの爽やかな歌声で青春の歌として親しまれた曲はどれでしょう？",
+      question: "昭和24年～25年頃にかけて大ヒットし、藤山一郎さんと奈良光枝さんの爽やかな歌声で青春の歌として親しまれた曲はどれでしょう？",
       choices: ["1. 丘を越えて", "2. 青い山脈", "3. 長崎の鐘"],
       answer: 1,
       explanation: "正解は「2. 青い山脈」です。同じタイトルの映画やラジオドラマとともに大流行し、戦後の日本に明るい風を運びました。"
@@ -358,7 +358,7 @@ const quizData = [
       answer: 0,
       explanation: "正解は「1. いつでも夢を」です。「♪星よりひそかに 雨よりやさしく?」の歌詞とともに、多くの人に希望と明るさを届けました。"
     },
-{
+    {
       question: "昭和24年?25年頃にかけて大ヒットし、並木路子さんが歌って戦後の街角に明るい希望を届けた名曲はどれでしょう？",
       choices: ["1. リンゴの唄", "2. 東京ブギウギ", "3. 丘を越えて"],
       answer: 0,
@@ -387,18 +387,14 @@ const quizData = [
       choices: ["1. 潮来笠", "2. 霧笛が俺を呼んでいる", "3. いつでも夢を"],
       answer: 0,
       explanation: "正解は「1. 潮来笠」です。「♪潮来の伊太郎?」の歌い出しとともに大ヒットし、昭和30年代後半の歌謡界を盛り上げました。"
-    }
-
-
-
+    },
     {
       question: "昭和39年（1964年）に舟木一夫さんが歌い、学園ドラマや青春映画とも重なって大ヒットした代表曲はどれでしょう？",
       choices: ["1. 高校三年生", "2. 学園広場", "3. 絶唱"],
       answer: 0,
       explanation: "正解は「1. 高校三年生」です。制服姿の舟木一夫さんの爽やかな歌声とともに、昭和30年代後半の青春を彩る大ヒット曲となりました。"
-    }
+    },
   ];
-
 
   let currentQuestionIndex = 0;
   let score = 0;
