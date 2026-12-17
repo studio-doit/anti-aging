@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>オセロ - サウンド＆演出付き</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;600;700;800&display=swap');
+
+    :root {
+      --board-bg: #146c43;
+      --board-bg-dark: #0f5132;
+      --board-border: #2c1e16;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100dvh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* Board Styling */
+    .board-frame {
+      background: linear-gradient(145deg, #3f2b1f, #231710);
+      padding: 8px;
+      border-radius: 14px;
+      box-shadow:
+        0 20px 40px rgba(0, 0, 0, 0.6),
+        inset 0 1px 1px rgba(255, 255, 255, 0.15);
+      width: min(94vw, 440px);
+      aspect-ratio: 1 / 1;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      gap: 2px;
+      background-color: #0b3b24;
+      border: 2px solid #0b3b24;
+      border-radius: 8px;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .cell {
+      background: radial-gradient(circle at 30% 30%, #198754, #136840);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      perspective: 600px;
+    }
+
+    .cell.valid-move:hover {
+      background: radial-gradient(circle at 30% 30%, #209c62, #17794b);
+    }
+
+    /* Star points (Othello board dots) */
+    .cell.star-dot::after {
+      content: '';
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(9, 44, 27, 0.65);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Valid move hint */
+    .hint-dot {
+      width: 30%;
+      height: 30%;
+      border-radius: 50%;
+      pointer-events: none;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      z-index: 2;
+    }
+
+    .hint-black {
+      background: rgba(15, 23, 42, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .hint-white {
+      background: rgba(255, 255, 255, 0.55);
+      border: 2px solid rgba(15, 23, 42, 0.2);
+    }
+
+    .cell:active .hint-dot {
+      transform: scale(1.25);
+    }
+
+    /* 3D Disc */
+    .disc-wrapper {
+      width: 82%;
+      height: 82%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .disc-wrapper.is-white {
+      transform: rotateY(180deg);
+    }
+
+    .disc-wrapper.just-placed {
+      animation: placePop 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+
+    @keyframes placePop {
+      0% { transform: scale(0.45) var(--rot, rotateY(0deg)); opacity: 0.7; }
+      100% { transform: scale(1) var(--rot, rotateY(0deg)); opacity: 1; }
+    }
+
+    .disc-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .disc-black {
+      background: radial-gradient(circle at 32% 28%, #475569 0%, #1e293b 45%, #020617 100%);
+      box-shadow:
+        0 3px 5px rgba(0, 0, 0, 0.55),
+        inset 0 2px 3px rgba(255, 255, 255, 0.22),
+        inset 0 -3px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .disc-white {
+      background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f1f5f9 55%, #cbd5e1 100%);
+      transform: rotateY(180deg);
+      box-shadow:
+        0 3px 5px rgba(0, 0, 0, 0.45),
+        inset 0 2px 4px rgba(255, 255, 255, 0.9),
+        inset 0 -3px 5px rgba(100, 116, 139, 0.45);
+    }
+
+    .last-move-ring {
+      position: absolute;
+      width: 24%;
+      height: 24%;
+      border-radius: 50%;
+      border: 2px solid #f59e0b;
+      background: rgba(245, 158, 11, 0.35);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    /* Turn indicator glow */
+    .player-card {
+      transition: all 0.25s ease;
+    }
+
+    .player-card.active-turn {
+      border-color: #fbbf24;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.3);
+      transform: translateY(-2px);
+    }
+
+    /* Sad mood overlay on loss */
+    body.sad-mood {
+      background: radial-gradient(circle at top, #1e1b2e 0%, #09090b 100%);
+    }
+
+    /* Modal animation */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.92) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="px-3 py-3 sm:py-5">
+  <!-- Header -->
+  <header class="w-full max-w-[440px] flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-emerald-600/30 border border-emerald-400/40 flex items-center justify-center shadow">
+        <span class="w-4 h-4 rounded-full bg-gradient-to-br from-slate-700 to-black border border-slate-400 inline-block"></span>
+      </div>
+      <div>
+        <h1 class="text-lg font-extrabold tracking-tight text-white leading-none">オセロ</h1>
+        <p id="modeSubtitle" class="text-[11px] text-slate-400 mt-0.5">CPU対戦（ふつう）</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <button id="soundToggleBtn" type="button" aria-label="サウンド切替"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+        <span id="soundIcon">🔊</span>
+        <span id="soundLabel">音 ON</span>
+      </button>
+      <button id="settingsBtn" type="button" aria-label="設定"
+        class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+        ⚙️ 設定
+      </button>
+    </div>
+  </header>
+
+  <!-- Score & Status Section -->
+  <section class="w-full max-w-[440px] my-2">
+    <div class="grid grid-cols-2 gap-2.5">
+      <!-- Black Card -->
+      <div id="blackCard" class="player-card active-turn rounded-2xl bg-slate-800/80 border-2 border-slate-700 px-3 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-gradient-to-br from-slate-600 via-slate-900 to-black border border-slate-500 shadow-md shrink-0"></span>
+          <div class="leading-tight">
+            <div id="blackName" class="text-xs font-bold text-slate-200">あなた (黒)</div>
+            <div id="blackTurnBadge" class="text-[10px] font-semibold text-amber-400">手番</div>
+          </div>
+        </div>
+        <span id="blackScore" class="text-2xl font-extrabold tabular-nums text-white">2</span>
+      </div>
+
+      <!-- White Card -->
+      <div id="whiteCard" class="player-card rounded-2xl bg-slate-800/80 border-2 border-slate-700 px-3 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-gradient-to-br from-white via-slate-100 to-slate-300 border border-slate-300 shadow-md shrink-0"></span>
+          <div class="leading-tight">
+            <div id="whiteName" class="text-xs font-bold text-slate-200">CPU (白)</div>
+            <div id="whiteTurnBadge" class="text-[10px] font-semibold text-slate-400">待機</div>
+          </div>
+        </div>
+        <span id="whiteScore" class="text-2xl font-extrabold tabular-nums text-white">2</span>
+      </div>
+    </div>
+
+    <!-- Live Status Banner -->
+    <div id="statusBanner" class="mt-2 text-center text-xs font-semibold text-emerald-300 bg-emerald-950/50 border border-emerald-800/60 rounded-xl py-1.5 px-3 transition">
+      黒の番です。置きたいマスをタップしてください。
+    </div>
+  </section>
+
+  <!-- Othello Board -->
+  <main class="flex items-center justify-center w-full my-1">
+    <div class="board-frame">
+      <div id="boardGrid" class="board-grid" role="grid" aria-label="オセロ盤面"></div>
+    </div>
+  </main>
+
+  <!-- Bottom Controls -->
+  <footer class="w-full max-w-[440px] mt-2 flex items-center justify-between gap-2">
+    <button id="undoBtn" type="button"
+      class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none border border-slate-700 text-xs sm:text-sm font-bold text-slate-200 transition active:scale-95">
+      ↩️ 待った
+    </button>
+    <button id="hintToggleBtn" type="button"
+      class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-bold text-emerald-300 transition active:scale-95">
+      💡 ガイド ON
+    </button>
+    <button id="restartBtn" type="button"
+      class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-bold text-white shadow-lg shadow-emerald-900/40 transition active:scale-95">
+      🔄 最初から
+    </button>
+  </footer>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="modal-animate w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-700 p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-extrabold text-white">ゲーム設定</h2>
+        <button id="closeSettingsBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-1.5">対戦モード</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-mode="cpu" class="mode-option py-2 px-3 rounded-xl border text-xs font-bold transition">🤖 CPU対戦</button>
+            <button type="button" data-mode="pvp" class="mode-option py-2 px-3 rounded-xl border text-xs font-bold transition">👥 2人対戦</button>
+          </div>
+        </div>
+
+        <div id="cpuOptionsGroup" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">CPUの強さ</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-level="easy" class="level-option py-2 px-2 rounded-xl border text-xs font-bold transition">やさしい</button>
+              <button type="button" data-level="normal" class="level-option py-2 px-2 rounded-xl border text-xs font-bold transition">ふつう</button>
+              <button type="button" data-level="hard" class="level-option py-2 px-2 rounded-xl border text-xs font-bold transition">つよい</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">あなたの石の色</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-color="1" class="color-option py-2 px-3 rounded-xl border text-xs font-bold transition">⚫ 黒（先手）</button>
+              <button type="button" data-color="2" class="color-option py-2 px-3 rounded-xl border text-xs font-bold transition">⚪ 白（後手）</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="applySettingsBtn" type="button"
+        class="mt-6 w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-sm font-extrabold text-white shadow-lg transition active:scale-95">
+        この設定で始める
+      </button>
+    </div>
+  </div>
+
+  <!-- Result Modal -->
+  <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="modal-animate w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-700 p-6 text-center shadow-2xl">
+      <div id="resultEmoji" class="text-5xl mb-2">🏆</div>
+      <h2 id="resultTitle" class="text-2xl font-extrabold text-white mb-1">あなたの勝ち！</h2>
+      <p id="resultMessage" class="text-sm text-slate-300 mb-5">見事な勝利です！</p>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="rounded-2xl bg-slate-800/90 border border-slate-700 p-3">
+          <div class="flex items-center justify-center gap-1.5 text-xs text-slate-400 font-semibold mb-1">
+            <span class="w-3 h-3 rounded-full bg-black border border-slate-500 inline-block"></span>
+            <span id="resultBlackLabel">黒</span>
+          </div>
+          <div id="resultBlackScore" class="text-3xl font-extrabold text-white tabular-nums">36</div>
+        </div>
+        <div class="rounded-2xl bg-slate-800/90 border border-slate-700 p-3">
+          <div class="flex items-center justify-center gap-1.5 text-xs text-slate-400 font-semibold mb-1">
+            <span class="w-3 h-3 rounded-full bg-white border border-slate-300 inline-block"></span>
+            <span id="resultWhiteLabel">白</span>
+          </div>
+          <div id="resultWhiteScore" class="text-3xl font-extrabold text-white tabular-nums">28</div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="closeResultBtn" type="button"
+          class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold text-slate-200 border border-slate-700 transition active:scale-95">
+          盤面を見る
+        </button>
+        <button id="playAgainBtn" type="button"
+          class="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-extrabold text-white shadow-lg transition active:scale-95">
+          もう一度遊ぶ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Constants
+      const EMPTY = 0;
+      const BLACK = 1;
+      const WHITE = 2;
+      const DIRECTIONS = [
+        [-1, -1], [-1, 0], [-1, 1],
+        [0, -1],           [0, 1],
+        [1, -1],  [1, 0],  [1, 1]
+      ];
+
+      // Position evaluation weights for CPU
+      const WEIGHTS = [
+        [120, -20,  20,   5,   5,  20, -20, 120],
+        [-20, -40,  -5,  -5,  -5,  -5, -40, -20],
+        [ 20,  -5,  15,   3,   3,  15,  -5,  20],
+        [  5,  -5,   3,   3,   3,   3,  -5,   5],
+        [  5,  -5,   3,   3,   3,   3,  -5,   5],
+        [ 20,  -5,  15,   3,   3,  15,  -5,  20],
+        [-20, -40,  -5,  -5,  -5,  -5, -40, -20],
+        [120, -20,  20,   5,   5,  20, -20, 120]
+      ];
+
+      // Game State
+      let board = [];
+      let currentPlayer = BLACK;
+      let gameOver = false;
+      let isAnimating = false;
+      let showHints = true;
+      let soundEnabled = true;
+      let mode = 'cpu'; // 'cpu' | 'pvp'
+      let cpuLevel = 'normal'; // 'easy' | 'normal' | 'hard'
+      let humanColor = BLACK;
+      let lastMove = null;
+      let history = [];
+      let cpuTimer = null;
+      let confettiTimer = null;
+
+      // Pending settings in modal
+      let pendingMode = mode;
+      let pendingLevel = cpuLevel;
+      let pendingHumanColor = humanColor;
+
+      // Audio Engine (Web Audio API)
+      let audioCtx = null;
+
+      function ensureAudioContext() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) {
+            audioCtx = new Ctx();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playPlaceSound() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Wood-like stone tap
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.08);
+
+        gain.gain.setValueAtTime(0.38, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+
+        // Subtle click transient
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(920, now);
+        osc2.frequency.exponentialRampToValueAtTime(260, now + 0.025);
+        gain2.gain.setValueAtTime(0.16, now);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        osc2.connect(gain2);
+        gain2.connect(ctx.destination);
+        osc2.start(now);
+        osc2.stop(now + 0.035);
+      }
+
+      function playFlipSound(index) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        // Rising pitch per flipped stone
+        const baseFreq = 420 + Math.min(index, 12) * 35;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.06);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      function playPassSound() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [440, 349.23].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+          gain.gain.setValueAtTime(0.16, now + i * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.12);
+          osc.stop(now + i * 0.12 + 0.15);
+        });
+      }
+
+      function playVictoryFanfare() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Bright brass/synth fanfare: C5 - E5 - G5 - C6 (held) + chord
+        const notes = [
+          { freq: 523.25, start: 0.00, dur: 0.13, vol: 0.22 }, // C5
+          { freq: 659.25, start: 0.13, dur: 0.13, vol: 0.22 }, // E5
+          { freq: 783.99, start: 0.26, dur: 0.13, vol: 0.22 }, // G5
+          { freq: 1046.50, start: 0.40, dur: 0.22, vol: 0.25 }, // C6
+          { freq: 783.99, start: 0.64, dur: 0.14, vol: 0.20 }, // G5
+          { freq: 1046.50, start: 0.80, dur: 0.85, vol: 0.28 }, // C6 final
+          // Harmony on final hit
+          { freq: 523.25, start: 0.80, dur: 0.85, vol: 0.16 }, // C5
+          { freq: 659.25, start: 0.80, dur: 0.85, vol: 0.16 }, // E5
+          { freq: 783.99, start: 0.80, dur: 0.85, vol: 0.16 }  // G5
+        ];
+
+        notes.forEach(n => {
+          const osc = ctx.createOscillator();
+          const oscSub = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(n.freq, now + n.start);
+
+          oscSub.type = 'triangle';
+          oscSub.frequency.setValueAtTime(n.freq, now + n.start);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(2400, now + n.start);
+          filter.frequency.exponentialRampToValueAtTime(1200, now + n.start + n.dur);
+
+          gain.gain.setValueAtTime(0.001, now + n.start);
+          gain.gain.linearRampToValueAtTime(n.vol, now + n.start + 0.025);
+          gain.gain.setValueAtTime(n.vol * 0.85, now + n.start + n.dur * 0.6);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+
+          osc.connect(filter);
+          oscSub.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now + n.start);
+          oscSub.start(now + n.start);
+          osc.stop(now + n.start + n.dur + 0.02);
+          oscSub.stop(now + n.start + n.dur + 0.02);
+        });
+      }
+
+      function playSadMelody() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Melancholic descending minor melody (wah-wah-wah-waaaah style)
+        const notes = [
+          { freq: 392.00, start: 0.00, dur: 0.36, slideTo: 382.00, vol: 0.22 }, // G4
+          { freq: 369.99, start: 0.40, dur: 0.36, slideTo: 360.00, vol: 0.22 }, // F#4
+          { freq: 349.23, start: 0.80, dur: 0.36, slideTo: 339.00, vol: 0.22 }, // F4
+          { freq: 329.63, start: 1.22, dur: 1.15, slideTo: 293.66, vol: 0.24 }  // E4 -> D4 droop
+        ];
+
+        notes.forEach(n => {
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(n.freq, now + n.start);
+          osc.frequency.linearRampToValueAtTime(n.slideTo, now + n.start + n.dur);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(950, now + n.start);
+          filter.frequency.linearRampToValueAtTime(420, now + n.start + n.dur);
+
+          gain.gain.setValueAtTime(0.001, now + n.start);
+          gain.gain.linearRampToValueAtTime(n.vol, now + n.start + 0.04);
+          gain.gain.setValueAtTime(n.vol * 0.75, now + n.start + n.dur * 0.55);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now + n.start);
+          osc.stop(now + n.start + n.dur + 0.03);
+        });
+      }
+
+      function playDrawSound() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [440, 554.37, 659.25].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.15, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.48);
+        });
+      }
+
+      // Confetti Launcher
+      function launchVictoryConfetti() {
+        if (typeof confetti !== 'function') return;
+        clearInterval(confettiTimer);
+
+        confetti({
+          particleCount: 90,
+          spread: 75,
+          origin: { y: 0.6 }
+        });
+
+        let bursts = 0;
+        confettiTimer = setInterval(() => {
+          bursts++;
+          confetti({
+            particleCount: 45,
+            angle: 60,
+            spread: 55,
+            origin: { x: 0, y: 0.65 }
+          });
+          confetti({
+            particleCount: 45,
+            angle: 120,
+            spread: 55,
+            origin: { x: 1, y: 0.65 }
+          });
+          if (bursts >= 3) {
+            clearInterval(confettiTimer);
+          }
+        }, 420);
+      }
+
+      // DOM Elements
+      const boardGrid = document.getElementById('boardGrid');
+      const blackScoreEl = document.getElementById('blackScore');
+      const whiteScoreEl = document.getElementById('whiteScore');
+      const blackCardEl = document.getElementById('blackCard');
+      const whiteCardEl = document.getElementById('whiteCard');
+      const blackNameEl = document.getElementById('blackName');
+      const whiteNameEl = document.getElementById('whiteName');
+      const blackTurnBadge = document.getElementById('blackTurnBadge');
+      const whiteTurnBadge = document.getElementById('whiteTurnBadge');
+      const statusBanner = document.getElementById('statusBanner');
+      const modeSubtitle = document.getElementById('modeSubtitle');
+
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const soundIcon = document.getElementById('soundIcon');
+      const soundLabel = document.getElementById('soundLabel');
+      const hintToggleBtn = document.getElementById('hintToggleBtn');
+      const undoBtn = document.getElementById('undoBtn');
+      const restartBtn = document.getElementById('restartBtn');
+
+      const settingsBtn = document.getElementById('settingsBtn');
+      const settingsModal = document.getElementById('settingsModal');
+      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+      const applySettingsBtn = document.getElementById('applySettingsBtn');
+      const cpuOptionsGroup = document.getElementById('cpuOptionsGroup');
+
+      const resultModal = document.getElementById('resultModal');
+      const resultEmoji = document.getElementById('resultEmoji');
+      const resultTitle = document.getElementById('resultTitle');
+      const resultMessage = document.getElementById('resultMessage');
+      const resultBlackLabel = document.getElementById('resultBlackLabel');
+      const resultWhiteLabel = document.getElementById('resultWhiteLabel');
+      const resultBlackScore = document.getElementById('resultBlackScore');
+      const resultWhiteScore = document.getElementById('resultWhiteScore');
+      const closeResultBtn = document.getElementById('closeResultBtn');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+
+      // Core Othello Logic
+      function createInitialBoard() {
+        const b = Array.from({ length: 8 }, () => Array(8).fill(EMPTY));
+        b[3][3] = WHITE;
+        b[3][4] = BLACK;
+        b[4][3] = BLACK;
+        b[4][4] = WHITE;
+        return b;
+      }
+
+      function cloneBoard(b) {
+        return b.map(row => row.slice());
+      }
+
+      function getFlips(b, r, c, player) {
+        if (b[r][c] !== EMPTY) return [];
+        const opponent = player === BLACK ? WHITE : BLACK;
+        const flips = [];
+
+        for (const [dr, dc] of DIRECTIONS) {
+          let nr = r + dr;
+          let nc = c + dc;
+          const line = [];
+
+          while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr][nc] === opponent) {
+            line.push([nr, nc]);
+            nr += dr;
+            nc += dc;
+          }
+
+          if (line.length > 0 && nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr][nc] === player) {
+            flips.push(...line);
+          }
+        }
+        return flips;
+      }
+
+      function getValidMoves(b, player) {
+        const moves = [];
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const flips = getFlips(b, r, c, player);
+            if (flips.length > 0) {
+              moves.push({ r, c, flips });
+            }
+          }
+        }
+        return moves;
+      }
+
+      function countDiscs(b) {
+        let black = 0;
+        let white = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] === BLACK) black++;
+            else if (b[r][c] === WHITE) white++;
+          }
+        }
+        return { black, white };
+      }
+
+      // CPU AI
+      function chooseCpuMove(b, cpuColor) {
+        const moves = getValidMoves(b, cpuColor);
+        if (moves.length === 0) return null;
+
+        if (cpuLevel === 'easy') {
+          return moves[Math.floor(Math.random() * moves.length)];
+        }
+
+        if (cpuLevel === 'normal') {
+          let best = moves[0];
+          let bestScore = -Infinity;
+          for (const m of moves) {
+            const score = WEIGHTS[m.r][m.c] + m.flips.length * 2 + Math.random() * 4;
+            if (score > bestScore) {
+              bestScore = score;
+              best = m;
+            }
+          }
+          return best;
+        }
+
+        // Hard: 2-ply lookahead (minimax)
+        const opponent = cpuColor === BLACK ? WHITE : BLACK;
+        let bestMove = moves[0];
+        let bestVal = -Infinity;
+
+        for (const m of moves) {
+          const sim = cloneBoard(b);
+          sim[m.r][m.c] = cpuColor;
+          for (const [fr, fc] of m.flips) sim[fr][fc] = cpuColor;
+
+          const oppMoves = getValidMoves(sim, opponent);
+          let val;
+          if (oppMoves.length === 0) {
+            val = evaluateBoard(sim, cpuColor) + 40;
+          } else {
+            let minOpp = Infinity;
+            for (const om of oppMoves) {
+              const sim2 = cloneBoard(sim);
+              sim2[om.r][om.c] = opponent;
+              for (const [fr, fc] of om.flips) sim2[fr][fc] = opponent;
+              const score2 = evaluateBoard(sim2, cpuColor);
+              if (score2 < minOpp) minOpp = score2;
+            }
+            val = minOpp;
+          }
+
+          if (val > bestVal) {
+            bestVal = val;
+            bestMove = m;
+          }
+        }
+        return bestMove;
+      }
+
+      function evaluateBoard(b, player) {
+        const opponent = player === BLACK ? WHITE : BLACK;
+        let score = 0;
+        let total = 0;
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] === player) {
+              score += WEIGHTS[r][c];
+              total++;
+            } else if (b[r][c] === opponent) {
+              score -= WEIGHTS[r][c];
+              total++;
+            }
+          }
+        }
+
+        // Mobility bonus
+        const myMoves = getValidMoves(b, player).length;
+        const oppMoves = getValidMoves(b, opponent).length;
+        score += (myMoves - oppMoves) * 6;
+
+        // Endgame disc count priority
+        if (total > 52) {
+          const counts = countDiscs(b);
+          const diff = player === BLACK ? counts.black - counts.white : counts.white - counts.black;
+          score += diff * 8;
+        }
+
+        return score;
+      }
+
+      // Rendering
+      function buildBoardDOM() {
+        boardGrid.innerHTML = '';
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'cell';
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            cell.setAttribute('aria-label', `${r + 1}行${c + 1}列`);
+
+            if ((r === 2 || r === 6) && (c === 2 || c === 6)) {
+              cell.classList.add('star-dot');
+            }
+
+            cell.addEventListener('click', () => onCellClick(r, c));
+            boardGrid.appendChild(cell);
+          }
+        }
+      }
+
+      function renderBoard(justPlacedPos = null) {
+        const validMoves = gameOver ? [] : getValidMoves(board, currentPlayer);
+        const validMap = new Set(validMoves.map(m => `${m.r},${m.c}`));
+        const isHumanTurn = !gameOver && (mode === 'pvp' || currentPlayer === humanColor);
+
+        const cells = boardGrid.children;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const cell = cells[r * 8 + c];
+            const val = board[r][c];
+            const key = `${r},${c}`;
+            const isValid = validMap.has(key);
+
+            cell.classList.toggle('valid-move', isValid && isHumanTurn);
+
+            // Clear old children efficiently
+            let discWrapper = cell.querySelector('.disc-wrapper');
+            let hintDot = cell.querySelector('.hint-dot');
+            let lastRing = cell.querySelector('.last-move-ring');
+
+            if (val !== EMPTY) {
+              if (hintDot) hintDot.remove();
+
+              if (!discWrapper) {
+                discWrapper = document.createElement('div');
+                discWrapper.className = 'disc-wrapper';
+                const blackFace = document.createElement('div');
+                blackFace.className = 'disc-face disc-black';
+                const whiteFace = document.createElement('div');
+                whiteFace.className = 'disc-face disc-white';
+                discWrapper.appendChild(blackFace);
+                discWrapper.appendChild(whiteFace);
+                cell.appendChild(discWrapper);
+              }
+
+              discWrapper.classList.toggle('is-white', val === WHITE);
+              discWrapper.style.setProperty('--rot', val === WHITE ? 'rotateY(180deg)' : 'rotateY(0deg)');
+
+              if (justPlacedPos && justPlacedPos.r === r && justPlacedPos.c === c) {
+                discWrapper.classList.remove('just-placed');
+                void discWrapper.offsetWidth;
+                discWrapper.classList.add('just-placed');
+              } else {
+                discWrapper.classList.remove('just-placed');
+              }
+
+              if (lastMove && lastMove.r === r && lastMove.c === c) {
+                if (!lastRing) {
+                  lastRing = document.createElement('div');
+                  lastRing.className = 'last-move-ring';
+                  cell.appendChild(lastRing);
+                }
+              } else if (lastRing) {
+                lastRing.remove();
+              }
+            } else {
+              if (discWrapper) discWrapper.remove();
+              if (lastRing) lastRing.remove();
+
+              if (showHints && isValid && isHumanTurn && !isAnimating) {
+                if (!hintDot) {
+                  hintDot = document.createElement('div');
+                  cell.appendChild(hintDot);
+                }
+                hintDot.className = `hint-dot ${currentPlayer === BLACK ? 'hint-black' : 'hint-white'}`;
+              } else if (hintDot) {
+                hintDot.remove();
+              }
+            }
+          }
+        }
+        updateScoreAndLabels();
+      }
+
+      function updateScoreAndLabels() {
+        const { black, white } = countDiscs(board);
+        blackScoreEl.textContent = black;
+        whiteScoreEl.textContent = white;
+
+        if (mode === 'cpu') {
+          blackNameEl.textContent = humanColor === BLACK ? 'あなた (黒)' : 'CPU (黒)';
+          whiteNameEl.textContent = humanColor === WHITE ? 'あなた (白)' : 'CPU (白)';
+        } else {
+          blackNameEl.textContent = 'プレイヤー1 (黒)';
+          whiteNameEl.textContent = 'プレイヤー2 (白)';
+        }
+
+        const blackActive = !gameOver && currentPlayer === BLACK;
+        const whiteActive = !gameOver && currentPlayer === WHITE;
+
+        blackCardEl.classList.toggle('active-turn', blackActive);
+        whiteCardEl.classList.toggle('active-turn', whiteActive);
+        blackTurnBadge.textContent = blackActive ? '手番' : '待機';
+        blackTurnBadge.className = `text-[10px] font-semibold ${blackActive ? 'text-amber-400' : 'text-slate-400'}`;
+        whiteTurnBadge.textContent = whiteActive ? '手番' : '待機';
+        whiteTurnBadge.className = `text-[10px] font-semibold ${whiteActive ? 'text-amber-400' : 'text-slate-400'}`;
+
+        undoBtn.disabled = history.length === 0 || isAnimating || gameOver;
+
+        const levelMap = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
+        modeSubtitle.textContent = mode === 'cpu' ? `CPU対戦（${levelMap[cpuLevel]}）` : '2人対戦モード';
+      }
+
+      function setStatus(text, tone = 'normal') {
+        statusBanner.textContent = text;
+        if (tone === 'warn') {
+          statusBanner.className = 'mt-2 text-center text-xs font-semibold text-amber-300 bg-amber-950/50 border border-amber-700/60 rounded-xl py-1.5 px-3 transition';
+        } else if (tone === 'sad') {
+          statusBanner.className = 'mt-2 text-center text-xs font-semibold text-indigo-300 bg-indigo-950/60 border border-indigo-700/60 rounded-xl py-1.5 px-3 transition';
+        } else {
+          statusBanner.className = 'mt-2 text-center text-xs font-semibold text-emerald-300 bg-emerald-950/50 border border-emerald-800/60 rounded-xl py-1.5 px-3 transition';
+        }
+      }
+
+      // Move Execution
+      function onCellClick(r, c) {
+        ensureAudioContext();
+        if (gameOver || isAnimating) return;
+        if (mode === 'cpu' && currentPlayer !== humanColor) return;
+
+        const flips = getFlips(board, r, c, currentPlayer);
+        if (flips.length === 0) return;
+
+        // Save history snapshot before human move
+        history.push({
+          board: cloneBoard(board),
+          currentPlayer,
+          lastMove: lastMove ? { ...lastMove } : null
+        });
+
+        executeMove(r, c, flips);
+      }
+
+      function executeMove(r, c, flips) {
+        isAnimating = true;
+        const player = currentPlayer;
+        board[r][c] = player;
+        lastMove = { r, c };
+
+        playPlaceSound();
+        renderBoard({ r, c });
+
+        // Sequential flip animation & sound
+        flips.forEach(([fr, fc], idx) => {
+          setTimeout(() => {
+            board[fr][fc] = player;
+            playFlipSound(idx);
+            renderBoard();
+          }, 110 + idx * 65);
+        });
+
+        const totalDelay = 150 + flips.length * 65;
+        setTimeout(() => {
+          isAnimating = false;
+          advanceTurn();
+        }, totalDelay);
+      }
+
+      function advanceTurn() {
+        const nextPlayer = currentPlayer === BLACK ? WHITE : BLACK;
+        const nextMoves = getValidMoves(board, nextPlayer);
+
+        if (nextMoves.length > 0) {
+          currentPlayer = nextPlayer;
+          renderBoard();
+          announceTurn();
+          scheduleCpuIfNeeded();
+          return;
+        }
+
+        // Next player has no moves -> check if current player can still move
+        const currentMoves = getValidMoves(board, currentPlayer);
+        if (currentMoves.length > 0) {
+          playPassSound();
+          const skippedLabel = nextPlayer === BLACK ? '黒' : '白';
+          const stayLabel = currentPlayer === BLACK ? '黒' : '白';
+          setStatus(`${skippedLabel}は置ける場所がないためパス！引き続き${stayLabel}の番です。`, 'warn');
+          renderBoard();
+          scheduleCpuIfNeeded();
+          return;
+        }
+
+        // Neither player can move -> Game Over
+        finishGame();
+      }
+
+      function announceTurn() {
+        if (mode === 'cpu') {
+          if (currentPlayer === humanColor) {
+            setStatus('あなたの番です。置きたいマスをタップしてください。');
+          } else {
+            setStatus('CPUが考えています…');
+          }
+        } else {
+          setStatus(currentPlayer === BLACK ? '黒の番です。' : '白の番です。');
+        }
+      }
+
+      function scheduleCpuIfNeeded() {
+        clearTimeout(cpuTimer);
+        if (gameOver || mode !== 'cpu' || currentPlayer === humanColor) return;
+
+        cpuTimer = setTimeout(() => {
+          if (gameOver) return;
+          const move = chooseCpuMove(board, currentPlayer);
+          if (move) {
+            executeMove(move.r, move.c, move.flips);
+          } else {
+            advanceTurn();
+          }
+        }, 550);
+      }
+
+      function finishGame() {
+        gameOver = true;
+        renderBoard();
+
+        const { black, white } = countDiscs(board);
+        resultBlackScore.textContent = black;
+        resultWhiteScore.textContent = white;
+
+        if (mode === 'cpu') {
+          resultBlackLabel.textContent = humanColor === BLACK ? 'あなた (黒)' : 'CPU (黒)';
+          resultWhiteLabel.textContent = humanColor === WHITE ? 'あなた (白)' : 'CPU (白)';
+
+          const humanScore = humanColor === BLACK ? black : white;
+          const cpuScore = humanColor === BLACK ? white : black;
+
+          if (humanScore > cpuScore) {
+            resultEmoji.textContent = '🏆';
+            resultTitle.textContent = 'あなたの勝ち！';
+            resultMessage.textContent = `${humanScore} 対 ${cpuScore} で見事な勝利です！`;
+            setStatus('勝利おめでとうございます！');
+            document.body.classList.remove('sad-mood');
+            playVictoryFanfare();
+            launchVictoryConfetti();
+          } else if (humanScore < cpuScore) {
+            resultEmoji.textContent = '😢';
+            resultTitle.textContent = 'CPUの勝ち…';
+            resultMessage.textContent = `${humanScore} 対 ${cpuScore} で敗北しました。次はリベンジ！`;
+            setStatus('残念…負けてしまいました。', 'sad');
+            document.body.classList.add('sad-mood');
+            playSadMelody();
+          } else {
+            resultEmoji.textContent = '🤝';
+            resultTitle.textContent = '引き分け！';
+            resultMessage.textContent = `${black} 対 ${white} の互角の勝負でした。`;
+            setStatus('引き分けです！');
+            playDrawSound();
+          }
+        } else {
+          resultBlackLabel.textContent = 'プレイヤー1 (黒)';
+          resultWhiteLabel.textContent = 'プレイヤー2 (白)';
+
+          if (black > white) {
+            resultEmoji.textContent = '🏆';
+            resultTitle.textContent = '黒の勝ち！';
+            resultMessage.textContent = `${black} 対 ${white} で黒の勝利です！`;
+            setStatus('黒の勝利！おめでとうございます！');
+            playVictoryFanfare();
+            launchVictoryConfetti();
+          } else if (white > black) {
+            resultEmoji.textContent = '🏆';
+            resultTitle.textContent = '白の勝ち！';
+            resultMessage.textContent = `${white} 対 ${black} で白の勝利です！`;
+            setStatus('白の勝利！おめでとうございます！');
+            playVictoryFanfare();
+            launchVictoryConfetti();
+          } else {
+            resultEmoji.textContent = '🤝';
+            resultTitle.textContent = '引き分け！';
+            resultMessage.textContent = `${black} 対 ${white} の引き分けです！`;
+            setStatus('引き分けです！');
+            playDrawSound();
+          }
+        }
+
+        setTimeout(() => {
+          resultModal.classList.remove('hidden');
+          resultModal.classList.add('flex');
+        }, 450);
+      }
+
+      // Controls & Modals
+      function startNewGame() {
+        clearTimeout(cpuTimer);
+        clearInterval(confettiTimer);
+        document.body.classList.remove('sad-mood');
+        resultModal.classList.add('hidden');
+        resultModal.classList.remove('flex');
+
+        board = createInitialBoard();
+        currentPlayer = BLACK;
+        gameOver = false;
+        isAnimating = false;
+        lastMove = null;
+        history = [];
+
+        renderBoard();
+        announceTurn();
+        scheduleCpuIfNeeded();
+      }
+
+      function undoMove() {
+        ensureAudioContext();
+        if (history.length === 0 || isAnimating || gameOver) return;
+        clearTimeout(cpuTimer);
+
+        const prev = history.pop();
+        board = cloneBoard(prev.board);
+        currentPlayer = prev.currentPlayer;
+        lastMove = prev.lastMove;
+        renderBoard();
+        announceTurn();
+      }
+
+      function updateSettingsUI() {
+        document.querySelectorAll('.mode-option').forEach(btn => {
+          const active = btn.dataset.mode === pendingMode;
+          btn.className = `mode-option py-2 px-3 rounded-xl border text-xs font-bold transition ${
+            active ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+          }`;
+        });
+
+        cpuOptionsGroup.style.display = pendingMode === 'cpu' ? 'block' : 'none';
+
+        document.querySelectorAll('.level-option').forEach(btn => {
+          const active = btn.dataset.level === pendingLevel;
+          btn.className = `level-option py-2 px-2 rounded-xl border text-xs font-bold transition ${
+            active ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+          }`;
+        });
+
+        document.querySelectorAll('.color-option').forEach(btn => {
+          const active = Number(btn.dataset.color) === pendingHumanColor;
+          btn.className = `color-option py-2 px-3 rounded-xl border text-xs font-bold transition ${
+            active ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+          }`;
+        });
+      }
+
+      function bindEvents() {
+        soundToggleBtn.addEventListener('click', () => {
+          soundEnabled = !soundEnabled;
+          soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+          soundLabel.textContent = soundEnabled ? '音 ON' : '音 OFF';
+          if (soundEnabled) {
+            ensureAudioContext();
+            playFlipSound(3);
+          }
+        });
+
+        hintToggleBtn.addEventListener('click', () => {
+          ensureAudioContext();
+          showHints = !showHints;
+          hintToggleBtn.textContent = showHints ? '💡 ガイド ON' : '💡 ガイド OFF';
+          hintToggleBtn.classList.toggle('text-emerald-300', showHints);
+          hintToggleBtn.classList.toggle('text-slate-400', !showHints);
+          renderBoard();
+        });
+
+        undoBtn.addEventListener('click', undoMove);
+        restartBtn.addEventListener('click', () => {
+          ensureAudioContext();
+          startNewGame();
+        });
+
+        settingsBtn.addEventListener('click', () => {
+          ensureAudioContext();
+          pendingMode = mode;
+          pendingLevel = cpuLevel;
+          pendingHumanColor = humanColor;
+          updateSettingsUI();
+          settingsModal.classList.remove('hidden');
+          settingsModal.classList.add('flex');
+        });
+
+        closeSettingsBtn.addEventListener('click', () => {
+          settingsModal.classList.add('hidden');
+          settingsModal.classList.remove('flex');
+        });
+
+        document.querySelectorAll('.mode-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            pendingMode = btn.dataset.mode;
+            updateSettingsUI();
+          });
+        });
+
+        document.querySelectorAll('.level-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            pendingLevel = btn.dataset.level;
+            updateSettingsUI();
+          });
+        });
+
+        document.querySelectorAll('.color-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            pendingHumanColor = Number(btn.dataset.color);
+            updateSettingsUI();
+          });
+        });
+
+        applySettingsBtn.addEventListener('click', () => {
+          ensureAudioContext();
+          mode = pendingMode;
+          cpuLevel = pendingLevel;
+          humanColor = pendingHumanColor;
+          settingsModal.classList.add('hidden');
+          settingsModal.classList.remove('flex');
+          startNewGame();
+        });
+
+        closeResultBtn.addEventListener('click', () => {
+          resultModal.classList.add('hidden');
+          resultModal.classList.remove('flex');
+        });
+
+        playAgainBtn.addEventListener('click', () => {
+          ensureAudioContext();
+          startNewGame();
+        });
+      }
+
+      window.onload = function () {
+        buildBoardDOM();
+        bindEvents();
+        startNewGame();
+      };
+    })();
+  </script>
+</body>
+</html>
