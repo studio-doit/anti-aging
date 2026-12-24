@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>昭和の芸能・音楽その3 思い出しクイズ（効果音付き）</title>
+
+
+<!--コードの後半にある const quizData = [ ... ]; の中身を書き換えるだけで、
+
+問題数を10問でも20問でも自由に増やせます
+
+（answer の数字は、1番目が 0、2番目が 1、3番目が 2 に対応しています）。
+
+
+-->
+
+  <style>
+    /* 全体のスタイル：目に優しく読みやすい配色と大きな文字 */
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background-color: #fdfaf2; /* 落ち着いた生成り色 */
+      color: #222222;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 650px;
+      width: 100%;
+      background-color: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      border: 2px solid #d4c5a9;
+    }
+
+    h1 {
+      font-size: 26px;
+      text-align: center;
+      color: #5c3a21;
+      border-bottom: 3px solid #d4c5a9;
+      padding-bottom: 12px;
+      margin-top: 0;
+    }
+
+    .progress {
+      font-size: 20px;
+      font-weight: bold;
+      color: #666666;
+      margin-bottom: 12px;
+    }
+
+    .question-text {
+      font-size: 24px;
+      font-weight: bold;
+      line-height: 1.5;
+      margin-bottom: 24px;
+      background-color: #f4efe6;
+      padding: 18px;
+      border-radius: 10px;
+    }
+
+    /* 3択ボタン：押し間違いを防ぐため大きく間隔を広く */
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .choice-btn {
+      font-size: 22px;
+      font-weight: bold;
+      padding: 18px 20px;
+      background-color: #ffffff;
+      color: #1a365d;
+      border: 3px solid #2b6cb0;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.2s;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      background-color: #ebf8ff;
+    }
+
+    .choice-btn:disabled {
+      cursor: default;
+      opacity: 0.85;
+    }
+
+    /* 結果と解説エリア */
+    .result-area {
+      margin-top: 24px;
+      padding: 20px;
+      border-radius: 12px;
+      display: none;
+    }
+
+    .result-correct {
+      background-color: #fff5f5;
+      border: 3px solid #e53e3e;
+    }
+
+    .result-wrong {
+      background-color: #ebf8ff;
+      border: 3px solid #3182ce;
+    }
+
+    .judge-mark {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+
+    .mark-correct {
+      color: #e53e3e; /* 正解の赤 */
+    }
+
+    .mark-wrong {
+      color: #2b6cb0; /* 不正解の青 */
+    }
+
+    .explanation {
+      font-size: 20px;
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    /* 次へ進む・やり直すボタン */
+    .next-btn {
+      width: 100%;
+      font-size: 22px;
+      font-weight: bold;
+      padding: 18px;
+      background-color: #2f855a;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .next-btn:hover {
+      background-color: #276749;
+    }
+
+    /* 最終スコア画面 */
+    .final-area {
+      text-align: center;
+      display: none;
+    }
+
+    .score-text {
+      font-size: 28px;
+      font-weight: bold;
+      color: #5c3a21;
+      margin: 24px 0;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>昭和の芸能・音楽その3 思い出しクイズ</h1>
+
+  <!-- クイズ出題エリア -->
+  <div id="quiz-area">
+    <div class="progress" id="progress-text">第 1 問 / 全 20 問</div>
+    <div class="question-text" id="question-text">ここに問題が表示されます</div>
+    <div class="choices" id="choices-container"></div>
+
+    <!-- 〇?と解説の表示エリア -->
+    <div class="result-area" id="result-area">
+      <div class="judge-mark" id="judge-mark"></div>
+      <div class="explanation" id="explanation-text"></div>
+      <button class="next-btn" id="next-btn" onclick="nextQuestion()">次の問題へ進む</button>
+    </div>
+  </div>
+
+  <!-- 最終結果エリア -->
+  <div class="final-area" id="final-area">
+    <div class="score-text" id="score-text"></div>
+    <p style="font-size: 20px; line-height: 1.6; margin-bottom: 24px;">
+      懐かしいドラマや映画そして音楽、当時の思い出は蘇りましたか？<br>ぜひ周りの方ともお話ししてみてくださいね。
+    </p>
+    <button class="next-btn" onclick="restartQuiz()">もう一度最初から遊ぶ</button>
+  </div>
+
+
+<br>
+<center><img src="
+https://doit-st.jp/mobile/image/S-logo-studiodoit.png"></center>
+
+</div>
+
+
+
+<script>
+  // --- 効果音を作るプログラム（外部の音声ファイル不要） ---
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  // 正解音「ピンポーン♪」
+  function playCorrectSound() {
+    initAudio();
+    const now = audioCtx.currentTime;
+
+    // 1音目「ピン」（高いミ：659.25Hz）
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(659.25, now);
+    gain1.gain.setValueAtTime(0.3, now);
+    gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    osc1.connect(gain1);
+    gain1.connect(audioCtx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.3);
+
+    // 2音目「ポーン」（高いド：523.25Hz）
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(523.25, now + 0.18);
+    gain2.gain.setValueAtTime(0.3, now + 0.18);
+    gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+    osc2.start(now + 0.18);
+    osc2.stop(now + 0.8);
+  }
+
+  // 不正解音「ブブー」
+  function playWrongSound() {
+    initAudio();
+    const now = audioCtx.currentTime;
+
+    // 1回目「ブッ」（低い音：140Hz）
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+    osc1.type = 'sawtooth'; // ブザーらしい音色
+    osc1.frequency.setValueAtTime(140, now);
+    gain1.gain.setValueAtTime(0.2, now);
+    gain1.gain.linearRampToValueAtTime(0.01, now + 0.15);
+    osc1.connect(gain1);
+    gain1.connect(audioCtx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.15);
+
+    // 2回目「ブー」（低い音：140Hz）
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.type = 'sawtooth';
+    osc2.frequency.setValueAtTime(140, now + 0.22);
+    gain2.gain.setValueAtTime(0.2, now + 0.22);
+    gain2.gain.linearRampToValueAtTime(0.01, now + 0.55);
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+    osc2.start(now + 0.22);
+    osc2.stop(now + 0.55);
+  }
+  // ----------------------------------------------------
+
+  // クイズのデータ
+const quizData = [
+    {
+      question: "尾崎紀世彦さんが力強く歌った大ヒット曲。「また〇〇日まで」の〇〇に入る言葉はどれでしょう？",
+      choices: ["1. 遊ぶ ", "2. 会話する", "3. 逢う"],
+      answer: 2,
+      explanation: "正解は「3. 逢う（また逢う日まで）」です。「♪また逢う日まで 逢える時まで?」のサビがとても有名ですね。"
+    },
+    {
+      question: "小柳ルミ子さんが歌った名曲。「〇〇の花嫁」の〇〇に入る海の名前はどれでしょう？",
+      choices: ["1. 日本海", "2. 瀬戸", "3. 太平洋"],
+      answer: 1,
+      explanation: "正解は「2. 瀬戸（瀬戸の花嫁）」です。「♪瀬戸は日暮れて 夕波小波?」という美しい歌い出しで親しまれています。"
+    },
+    {
+      question: "かぐや姫が歌ったフォークソングの名曲。銭湯の帰り道を歌った曲のタイトルは「〇〇川」でしょう？",
+      choices: ["1. 神田", "2. 隅田", "3. 多摩"],
+      answer: 0,
+      explanation: "正解は「1. 神田（神田川）」です。「♪貴方はもう 忘れたかしら?」の切ない歌詞が多くの人の心に残っています。"
+    },
+    {
+      question: "ガロが歌った大ヒット曲。「学生街の〇〇〇」の〇〇に入る場所はどれでしょう？",
+      choices: ["1. 図書館", "2. 公園", "3. 喫茶店"],
+      answer: 2,
+      explanation: "正解は「3. 喫茶店（学生街の喫茶店）」です。「♪君とよくこの店に来たものさ?」と、懐かしい学生時代を思い出す歌ですね。"
+    },
+    {
+      question: "布施明さんが歌って日本レコード大賞を受賞した曲。「〇〇〇〇のかほり」の〇〇に入る花の名前はどれでしょう？",
+      choices: ["1. チューリップ", "2. シクラメン", "3. ヒマワリ"],
+      answer: 1,
+      explanation: "正解は「2. シクラメン（シクラメンのかほり）」です。優しく穏やかなメロディーが心に染み入る名曲です。"
+    },
+    {
+      question: "都はるみさんが切なく歌い上げた大ヒット演歌。「〇〇の宿から」の〇〇に入る方角はどれでしょう？",
+      choices: ["1. 北", "2. 南", "3. 東"],
+      answer: 0,
+      explanation: "正解は「1. 北（北の宿から）」です。「♪あなた変わりは ないですか?」のフレーズとともに大流行しました。"
+    },
+    {
+      question: "沢田研二さんが帽子を投げる仕草で格好よく歌った曲。「勝手に〇〇〇〇」の〇〇に入る言葉はどれでしょう？",
+      choices: ["1. 寝ろ", "2. 帰れ", "3. しやがれ"],
+      answer: 2,
+      explanation: "正解は「3. しやがれ（勝手にしやがれ）」です。華やかなステージ衣装とともに、昭和50年代を代表するヒット曲になりました。"
+    },
+    {
+      question: "ピンク・レディーが歌って踊って大ブームになった曲。曲の最初で「〇〇〇！」と叫ぶのはどれでしょう？",
+      choices: ["1. バス", "2. Ｕ・Ｆ・Ｏ（ユーフォー）", "3. タクシー"],
+      answer: 1,
+      explanation: "正解は「2. Ｕ・Ｆ・Ｏ」です。真似しやすい可愛らしい振付で、子どもから大人まで日本中が盛り上がりました。"
+    },
+    {
+      question: "山口百恵さんが歌った旅の定番ソング。「いい日〇〇〇」の〇〇に入る言葉はどれでしょう？",
+      choices: ["1. 旅立ち", "2. 買い物", "3. 散歩"],
+      answer: 0,
+      explanation: "正解は「1. 旅立ち（いい日旅立ち）」です。鉄道の旅行キャンペーンの曲としてもよく流れていましたね。"
+    },
+    {
+      question: "西城秀樹さんが腕でアルファベットの文字を作って歌った元気な曲は、どれでしょう？",
+      choices: ["1. X.Y.Z.", "2. A.B.C.", "3. Y.M.C.A.（ワイ・エム・シー・エー）"],
+      answer: 2,
+      explanation: "正解は「3. Y.M.C.A.」です。サビのポーズをみんなで一緒に真似して歌うのがとても楽しい一曲です。"
+    },
+    {
+      question: "寺尾聰さんが歌って大ヒットした大人の名曲。「〇〇〇の指環」の〇〇に入る宝石はどれでしょう？",
+      choices: ["1. ダイヤ", "2. ルビー", "3. 真珠"],
+      answer: 1,
+      explanation: "正解は「2. ルビー（ルビーの指環）」です。落ち着いた低い歌声と心地よいリズムが大人気でした。"
+    },
+    {
+      question: "松田聖子さんが春らしく可憐に歌った名曲。「赤い〇〇〇〇〇〇」の〇〇に入る花はどれでしょう？",
+      choices: ["1. スイートピー", "2. カーネーション", "3. バラ"],
+      answer: 0,
+      explanation: "正解は「1. スイートピー（赤いスイートピー）」です。「♪春色の汽車に乗って?」の歌い出しがとても爽やかですね。"
+    },
+    {
+      question: "細川たかしさんが力強い声で歌って日本レコード大賞を受賞した演歌は、「〇〇の渡し」でしょう？",
+      choices: ["1. 横浜", "2. 東京", "3. 矢切（やぎり）"],
+      answer: 2,
+      explanation: "正解は「3. 矢切（矢切の渡し）」です。渡し舟の情景が浮かぶ、味わい深い名曲です。"
+    },
+    {
+      question: "チェッカーズが歌って大ヒットした、ラジオにまつわる曲のタイトルは「涙の〇〇〇〇〇」でしょう？",
+      choices: ["1. ハガキ", "2. リクエスト", "3. 電話"],
+      answer: 1,
+      explanation: "正解は「2. リクエスト（涙のリクエスト）」です。軽快なリズムとチェックの衣装が大きな話題になりました。"
+    },
+    {
+      question: "小柳ルミ子さんのデビュー曲で、日本の懐かしい町並みを歌った曲のタイトルは「わたしの〇〇〇」でしょう？",
+      choices: ["1. 城下町", "2. 港町", "3. 下町"],
+      answer: 0,
+      explanation: "正解は「1. 城下町（わたしの城下町）」です。「♪山があり 町があり?」の優しいメロディーが印象的です。"
+    },
+    {
+      question: "堺正章さんらが歌った、明るく弾むリズムのヒット曲のタイトルは「〇〇・〇〇・〇〇」でしょう？",
+      choices: ["1. パン・パン・パン", "2. ポン・ポン・ポン", "3. バン・バン・バン"],
+      answer: 2,
+      explanation: "正解は「3. バン・バン・バン」です。思わず手拍子したくなるような、楽しくて元気な曲です。"
+    },
+    {
+      question: "坂本冬美さんがこぶしをきかせて力強く歌った代表曲。「あばれ〇〇」の〇〇に入る楽器は何でしょう？",
+      choices: ["1. 笛", "2. 太鼓", "3. 三味線"],
+      answer: 1,
+      explanation: "正解は「2. 太鼓（あばれ太鼓）」です。お祭りの太鼓を思わせる、迫力満点の歌声がかっこいい曲です。"
+    },
+    {
+      question: "中森明菜さんが少し大人びた雰囲気で歌って大ブレイクした曲。「少女〇」の〇に入るアルファベットはどれでしょう？",
+      choices: ["1. A", "2. B", "3. C"],
+      answer: 0,
+      explanation: "正解は「1. A（少女A）」です。力強い歌声と印象的なタイトルで、昭和57年を代表するヒット曲になりました。"
+    },
+    {
+      question: "昭和60年に中森明菜さんが歌って日本レコード大賞を受賞した、情熱的なラテン調の曲は「ミ・〇〇〇〇」でしょう？",
+      choices: ["1. ラブ", "2. ソレイユ", "3. アモーレ"],
+      answer: 2,
+      explanation: "正解は「3. アモーレ（ミ・アモーレ）」です。華やかなドレスとドラマチックなメロディーが素敵でしたね。"
+    },
+    {
+      question: "昭和63年に光GENJIがローラースケートを履いて歌って大ヒットした曲。「〇〇〇〇〇銀河」の〇〇に入る言葉はどれでしょう？",
+      choices: ["1. ドリーム", "2. パラダイス", "3. スター"],
+      answer: 1,
+      explanation: "正解は「2. パラダイス（パラダイス銀河）」です。「♪ようこそここへ 遊ぼうよ?」の明るい歌声が昭和最後の年を彩りました。"
+    }
+  ];
+
+  let currentQuestionIndex = 0;
+  let score = 0;
+
+  const progressText = document.getElementById("progress-text");
+  const questionText = document.getElementById("question-text");
+  const choicesContainer = document.getElementById("choices-container");
+  const resultArea = document.getElementById("result-area");
+  const judgeMark = document.getElementById("judge-mark");
+  const explanationText = document.getElementById("explanation-text");
+  const nextBtn = document.getElementById("next-btn");
+  const quizArea = document.getElementById("quiz-area");
+  const finalArea = document.getElementById("final-area");
+  const scoreText = document.getElementById("score-text");
+
+  // 問題の表示
+  function loadQuestion() {
+    resultArea.style.display = "none";
+    choicesContainer.innerHTML = "";
+
+    const currentQuiz = quizData[currentQuestionIndex];
+    progressText.textContent = `第 ${currentQuestionIndex + 1} 問 / 全 ${quizData.length} 問`;
+    questionText.textContent = currentQuiz.question;
+
+    currentQuiz.choices.forEach((choice, index) => {
+      const button = document.createElement("button");
+      button.textContent = choice;
+      button.className = "choice-btn";
+      button.onclick = () => selectAnswer(index);
+      choicesContainer.appendChild(button);
+    });
+  }
+
+  // 答えを選んだときの処理
+  function selectAnswer(selectedIndex) {
+    const currentQuiz = quizData[currentQuestionIndex];
+    const buttons = choicesContainer.querySelectorAll(".choice-btn");
+
+    buttons.forEach((btn, idx) => {
+      btn.disabled = true;
+      if (idx === currentQuiz.answer) {
+        btn.style.backgroundColor = "#fed7d7";
+        btn.style.borderColor = "#e53e3e";
+      }
+    });
+
+    resultArea.className = "result-area";
+    if (selectedIndex === currentQuiz.answer) {
+      playCorrectSound(); // 正解音を鳴らす
+      score++;
+      judgeMark.textContent = "〇 大正解！";
+      judgeMark.className = "judge-mark mark-correct";
+      resultArea.classList.add("result-correct");
+    } else {
+      playWrongSound(); // 不正解音を鳴らす
+      judgeMark.textContent = "? 残念！";
+      judgeMark.className = "judge-mark mark-wrong";
+      resultArea.classList.add("result-wrong");
+    }
+
+    explanationText.textContent = currentQuiz.explanation;
+    resultArea.style.display = "block";
+
+    if (currentQuestionIndex === quizData.length - 1) {
+      nextBtn.textContent = "結果を見る";
+    } else {
+      nextBtn.textContent = "次の問題へ進む";
+    }
+  }
+
+  // 次の問題へ
+  function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < quizData.length) {
+      loadQuestion();
+    } else {
+      showFinalScore();
+    }
+  }
+
+  // 最終結果の表示
+  function showFinalScore() {
+    quizArea.style.display = "none";
+    finalArea.style.display = "block";
+    scoreText.textContent = `全 ${quizData.length} 問中、${score} 問正解でした！`;
+  }
+
+  // 最初からやり直す
+  function restartQuiz() {
+    currentQuestionIndex = 0;
+    score = 0;
+    finalArea.style.display = "none";
+    quizArea.style.display = "block";
+    loadQuestion();
+  }
+
+  // 初回読み込み
+  loadQuestion();
+</script>
+
+</body>
+</html>
