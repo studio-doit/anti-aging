@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>もぐらたたき</title>
+  <style>
+    /* 原始的で親しみやすい土と草の配色 */
+    :root {
+      --bg-sky: #e9e2cf;
+      --bg-soil: #8c6239;
+      --soil-dark: #5e3f22;
+      --hole-inner: #2c1d11;
+      --mole-body: #6d4c3d;
+      --mole-belly: #c9a788;
+      --ink: #2b2118;
+      --accent: #3b7a57;
+      --accent-press: #2c5e42;
+      --hit-color: #d9534f;
+      --panel: #f7f3e8;
+      --border: #c4b59b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: var(--bg-sky);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 16px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.6rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    .sound-btn {
+      border: 3px solid var(--border);
+      background: var(--panel);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .sound-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat {
+      background: var(--panel);
+      border: 3px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: #4f4134;
+      font-weight: 800;
+    }
+
+    .stat-value {
+      font-size: 1.7rem;
+      font-weight: 900;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 2x3のゆったりした土フィールド */
+    .board-wrap {
+      position: relative;
+      background: var(--bg-soil);
+      border: 4px solid var(--soil-dark);
+      border-radius: 22px;
+      padding: 18px 16px 20px;
+      box-shadow: inset 0 6px 0 rgba(0, 0, 0, 0.2);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px 16px;
+    }
+
+    /* 穴全体が広いタップ領域 */
+    .hole-slot {
+      position: relative;
+      aspect-ratio: 1 / 0.96;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* 丸い穴のクリッピング領域 */
+    .hole-clip {
+      position: relative;
+      width: 96%;
+      height: 82%;
+      border-radius: 50%;
+      overflow: hidden;
+      background: var(--hole-inner);
+      border: 6px solid var(--soil-dark);
+      box-shadow: inset 0 14px 18px rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    /* モグラ本体（SVG） */
+    .mole {
+      position: relative;
+      width: 82%;
+      height: 92%;
+      transform: translateY(108%);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .hole-slot.up .mole {
+      transform: translateY(8%);
+    }
+
+    .hole-slot.bonked .mole {
+      transform: translateY(18%) scale(0.95, 0.88);
+      transition: transform 0.08s ease-out;
+    }
+
+    .mole svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 叩いた時の目（ばってん）を切り替え */
+    .mole .eyes-bonked {
+      display: none;
+    }
+
+    .hole-slot.bonked .mole .eyes-normal {
+      display: none;
+    }
+
+    .hole-slot.bonked .mole .eyes-bonked {
+      display: block;
+    }
+
+    /* 丸い穴の手前の土のフチ（立体感用） */
+    .hole-rim-front {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border-bottom: 10px solid var(--soil-dark);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* ヒット時の大きな「+1」表示 */
+    .pop-text {
+      position: absolute;
+      top: 4%;
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #fff;
+      background: var(--hit-color);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 2px solid #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      transition: opacity 0.12s ease, transform 0.25s ease;
+    }
+
+    .pop-text.is-gold {
+      background: #d99a00;
+      color: #fffdf0;
+      border-color: #fff6b8;
+      font-size: 1.4rem;
+    }
+
+    .pop-text.is-bomb {
+      background: #b91c1c;
+      color: #fff;
+      border-color: #fecaca;
+      font-size: 1.35rem;
+    }
+
+    .hole-slot.bonked .pop-text {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-10px);
+    }
+
+    /* ばくだんを叩いた時の揺れ演出 */
+    @keyframes shake-board {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .board-wrap.shake {
+      animation: shake-board 0.32s ease-in-out;
+    }
+
+    /* ミニルール凡例 */
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--panel);
+      border: 3px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 6px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .legend-item svg {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .legend-pts-normal { color: #5e3f22; }
+    .legend-pts-gold { color: #b57b00; }
+    .legend-pts-bomb { color: #b91c1c; }
+
+    /* 難易度切替ボタン */
+    .difficulty-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+      max-width: 340px;
+      margin-bottom: 18px;
+    }
+
+    .diff-btn {
+      border: 3px solid rgba(255, 255, 255, 0.5);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border-radius: 12px;
+      padding: 12px 4px;
+      font-size: 1rem;
+      font-weight: 900;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .diff-btn.active {
+      background: #f2b705;
+      color: var(--ink);
+      border-color: #fff;
+      box-shadow: 0 3px 0 #b57b00;
+    }
+
+    .diff-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* 終了・開始オーバーレイ */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(43, 33, 24, 0.84);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #fff;
+      z-index: 5;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      margin: 0 0 10px;
+      font-size: 1.7rem;
+    }
+
+    .overlay p {
+      margin: 0 0 20px;
+      font-size: 1.1rem;
+      line-height: 1.6;
+    }
+
+    .record-badge {
+      display: inline-block;
+      background: #f2b705;
+      color: var(--ink);
+      font-weight: 900;
+      font-size: 0.95rem;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      max-width: 260px;
+      border: none;
+      border-radius: 16px;
+      padding: 18px 22px;
+      font-size: 1.25rem;
+      font-weight: 900;
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 5px 0 var(--accent-press);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--accent-press);
+    }
+
+    .note {
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #4f4134;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>もぐらたたき</h1>
+      <button id="soundBtn" class="sound-btn" type="button" aria-pressed="false">音: あり</button>
+    </header>
+
+    <section class="hud" aria-label="スコア情報">
+      <div class="stat">
+        <div class="stat-label">のこり時間</div>
+        <div id="timeEl" class="stat-value">30</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">てんすう</div>
+        <div id="scoreEl" class="stat-value">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label" id="bestLabelEl">さいこう(ふつう)</div>
+        <div id="bestEl" class="stat-value">0</div>
+      </div>
+    </section>
+
+    <section class="legend" aria-label="キャラとてんすうのせつめい">
+      <div class="legend-item">
+        <span id="legendNormal"></span>
+        <span class="legend-pts-normal">ふつう +1</span>
+      </div>
+      <div class="legend-item">
+        <span id="legendGold"></span>
+        <span class="legend-pts-gold">おうごん +3</span>
+      </div>
+      <div class="legend-item">
+        <span id="legendBomb"></span>
+        <span class="legend-pts-bomb">ばくだん -2</span>
+      </div>
+    </section>
+
+    <section class="board-wrap" id="boardWrap">
+      <div id="grid" class="grid" role="group" aria-label="2かける3のもぐらの丸い穴"></div>
+
+      <div id="overlay" class="overlay">
+        <div id="newRecordBadge" class="record-badge" style="display:none;">さいこう記録を更新！</div>
+        <h2 id="overlayTitle">30びょう もぐらたたき</h2>
+        <p id="overlayDesc">難易度を選んでね。<br>ばくだんは叩かないように注意！</p>
+        <div class="difficulty-group" role="group" aria-label="難易度せんたく">
+          <button class="diff-btn" type="button" data-diff="easy">ゆったり</button>
+          <button class="diff-btn active" type="button" data-diff="normal">ふつう</button>
+          <button class="diff-btn" type="button" data-diff="hard">はやい</button>
+        </div>
+        <button id="startBtn" class="primary-btn" type="button">はじめる</button>
+      </div>
+    </section>
+
+    <p class="note">丸い穴のどこを押してもたたけます</p>
+  </div>
+
+  <script>
+    (() => {
+      const GAME_DURATION = 30;
+      const HOLE_COUNT = 6;
+      const BEST_KEY_PREFIX = 'mogura_best_score_v2_';
+
+      // 難易度ごとの設定
+      const DIFFICULTIES = {
+        easy: {
+          label: 'ゆったり',
+          visibleStart: 1750,
+          visibleMin: 1300,
+          spawnStart: 1200,
+          spawnMin: 900,
+          maxUp: 1,
+          goldChance: 0.14,
+          bombChance: 0.12
+        },
+        normal: {
+          label: 'ふつう',
+          visibleStart: 1450,
+          visibleMin: 980,
+          spawnStart: 1020,
+          spawnMin: 680,
+          maxUp: 2,
+          goldChance: 0.16,
+          bombChance: 0.18
+        },
+        hard: {
+          label: 'はやい',
+          visibleStart: 1100,
+          visibleMin: 700,
+          spawnStart: 780,
+          spawnMin: 460,
+          maxUp: 3,
+          goldChance: 0.18,
+          bombChance: 0.24
+        }
+      };
+
+      const boardWrapEl = document.getElementById('boardWrap');
+      const gridEl = document.getElementById('grid');
+      const timeEl = document.getElementById('timeEl');
+      const scoreEl = document.getElementById('scoreEl');
+      const bestEl = document.getElementById('bestEl');
+      const bestLabelEl = document.getElementById('bestLabelEl');
+      const overlayEl = document.getElementById('overlay');
+      const overlayTitleEl = document.getElementById('overlayTitle');
+      const overlayDescEl = document.getElementById('overlayDesc');
+      const newRecordBadgeEl = document.getElementById('newRecordBadge');
+      const startBtn = document.getElementById('startBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const diffBtns = document.querySelectorAll('.diff-btn');
+
+      let currentDiff = 'normal';
+      let score = 0;
+      let bestScore = loadBestScore(currentDiff);
+      let timeLeft = GAME_DURATION;
+      let isPlaying = false;
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      let countdownId = null;
+      let spawnTimerId = null;
+      const holes = [];
+
+      updateBestDisplay();
+
+      function loadBestScore(diff) {
+        try {
+          const v = Number(localStorage.getItem(BEST_KEY_PREFIX + diff));
+          return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      function saveBestScore(diff, value) {
+        try {
+          localStorage.setItem(BEST_KEY_PREFIX + diff, String(value));
+        } catch (_) {
+          // プライベートモード等で保存できない場合は無視
+        }
+      }
+
+      function updateBestDisplay() {
+        bestScore = loadBestScore(currentDiff);
+        bestLabelEl.textContent = `さいこう(${DIFFICULTIES[currentDiff].label})`;
+        bestEl.textContent = bestScore;
+      }
+
+      // Web Audio API でシンプルな効果音を生成
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type = 'sine', gainPeak = 0.12, endFreq = null) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function sfxPop() {
+        playTone(260, 0.08, 'triangle', 0.08, 420);
+      }
+
+      function sfxBonk() {
+        playTone(220, 0.08, 'sine', 0.14, 340);
+        setTimeout(() => playTone(140, 0.1, 'triangle', 0.1, 80), 45);
+      }
+
+      function sfxGold() {
+        playTone(659.25, 0.09, 'triangle', 0.14);
+        setTimeout(() => playTone(880.0, 0.1, 'triangle', 0.14), 60);
+        setTimeout(() => playTone(1046.5, 0.18, 'sine', 0.14), 120);
+      }
+
+      function sfxBomb() {
+        playTone(130, 0.22, 'sawtooth', 0.14, 52);
+        setTimeout(() => playTone(95, 0.2, 'square', 0.08, 40), 70);
+      }
+
+      function sfxEnd() {
+        playTone(523.25, 0.14, 'triangle', 0.12);
+        setTimeout(() => playTone(392.0, 0.24, 'triangle', 0.12), 140);
+      }
+
+      function createMoleSVG(type = 'normal') {
+        if (type === 'gold') {
+          return `
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <!-- 王冠 -->
+              <polygon points="34,34 42,16 54,28 60,12 66,28 78,16 86,34" fill="#ffe45c" stroke="#9e6d00" stroke-width="3.5" stroke-linejoin="round"/>
+              <!-- きらきら -->
+              <path d="M18 32 L21 39 L28 42 L21 45 L18 52 L15 45 L8 42 L15 39 Z" fill="#fff5a5"/>
+              <path d="M102 28 L104 33 L109 35 L104 37 L102 42 L100 37 L95 35 L100 33 Z" fill="#fff5a5"/>
+              <!-- からだ -->
+              <ellipse cx="60" cy="74" rx="40" ry="44" fill="#f5b800" stroke="#8f6200" stroke-width="4.5"/>
+              <ellipse cx="60" cy="89" rx="24" ry="21" fill="#ffea99"/>
+              <g class="eyes-normal">
+                <circle cx="44" cy="54" r="6" fill="#2b2118"/>
+                <circle cx="76" cy="54" r="6" fill="#2b2118"/>
+                <circle cx="42.5" cy="52" r="2.2" fill="#fff"/>
+                <circle cx="74.5" cy="52" r="2.2" fill="#fff"/>
+              </g>
+              <g class="eyes-bonked" stroke="#2b2118" stroke-width="4.5" stroke-linecap="round">
+                <line x1="37" y1="47" x2="51" y2="61"/>
+                <line x1="51" y1="47" x2="37" y2="61"/>
+                <line x1="69" y1="47" x2="83" y2="61"/>
+                <line x1="83" y1="47" x2="69" y2="61"/>
+              </g>
+              <ellipse cx="60" cy="67" rx="10" ry="7" fill="#ff9e9e" stroke="#6e3200" stroke-width="2.5"/>
+            </svg>
+          `;
+        }
+
+        if (type === 'bomb') {
+          return `
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <!-- 導火線と火花 -->
+              <path d="M60 32 Q64 16 78 14" fill="none" stroke="#3b271d" stroke-width="5" stroke-linecap="round"/>
+              <polygon points="82,6 86,15 95,12 89,20 96,26 86,25 83,34 79,25 70,27 76,19 71,12 80,15" fill="#ff5722" stroke="#ffd54f" stroke-width="2"/>
+              <!-- ばくだん本体 -->
+              <circle cx="60" cy="70" r="36" fill="#2d2d34" stroke="#d93025" stroke-width="5.5"/>
+              <rect x="48" y="30" width="24" height="10" rx="3" fill="#4f4f59" stroke="#1b1b20" stroke-width="2.5"/>
+              <!-- 注意の×マーク -->
+              <g class="eyes-normal">
+                <circle cx="46" cy="68" r="5" fill="#ff6b6b"/>
+                <circle cx="74" cy="68" r="5" fill="#ff6b6b"/>
+                <path d="M44 82 Q60 76 76 82" fill="none" stroke="#ff6b6b" stroke-width="4" stroke-linecap="round"/>
+              </g>
+              <g class="eyes-bonked" stroke="#ffe45c" stroke-width="6" stroke-linecap="round">
+                <line x1="36" y1="50" x2="84" y2="92"/>
+                <line x1="84" y1="50" x2="36" y2="92"/>
+              </g>
+            </svg>
+          `;
+        }
+
+        return `
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <ellipse cx="60" cy="72" rx="40" ry="46" fill="#6d4c3d" stroke="#3b271d" stroke-width="4.5"/>
+            <ellipse cx="60" cy="88" rx="24" ry="22" fill="#c9a788"/>
+            <g class="eyes-normal">
+              <circle cx="44" cy="52" r="6" fill="#2b2118"/>
+              <circle cx="76" cy="52" r="6" fill="#2b2118"/>
+              <circle cx="42.5" cy="50" r="2.2" fill="#fff"/>
+              <circle cx="74.5" cy="50" r="2.2" fill="#fff"/>
+            </g>
+            <g class="eyes-bonked" stroke="#2b2118" stroke-width="4.5" stroke-linecap="round">
+              <line x1="37" y1="45" x2="51" y2="59"/>
+              <line x1="51" y1="45" x2="37" y2="59"/>
+              <line x1="69" y1="45" x2="83" y2="59"/>
+              <line x1="83" y1="45" x2="69" y2="59"/>
+            </g>
+            <ellipse cx="60" cy="65" rx="10" ry="7" fill="#e08b8b" stroke="#2b2118" stroke-width="2.5"/>
+          </svg>
+        `;
+      }
+
+      // 凡例アイコンを描画
+      document.getElementById('legendNormal').innerHTML = createMoleSVG('normal');
+      document.getElementById('legendGold').innerHTML = createMoleSVG('gold');
+      document.getElementById('legendBomb').innerHTML = createMoleSVG('bomb');
+
+      // 難易度ボタンの切り替え
+      diffBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentDiff = btn.dataset.diff;
+          diffBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          updateBestDisplay();
+          ensureAudio();
+          sfxPop();
+        });
+      });
+
+      // 2x3の丸い穴を生成
+      for (let i = 0; i < HOLE_COUNT; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'hole-slot';
+
+        const popText = document.createElement('div');
+        popText.className = 'pop-text';
+        popText.textContent = '+1';
+
+        const holeClip = document.createElement('div');
+        holeClip.className = 'hole-clip';
+
+        const mole = document.createElement('div');
+        mole.className = 'mole';
+        mole.innerHTML = createMoleSVG('normal');
+
+        const rimFront = document.createElement('div');
+        rimFront.className = 'hole-rim-front';
+
+        holeClip.appendChild(mole);
+        holeClip.appendChild(rimFront);
+
+        slot.appendChild(popText);
+        slot.appendChild(holeClip);
+        gridEl.appendChild(slot);
+
+        const holeState = {
+          el: slot,
+          moleEl: mole,
+          popTextEl: popText,
+          type: 'normal',
+          up: false,
+          bonked: false,
+          hideTimer: null,
+          bonkTimer: null
+        };
+
+        slot.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          if (!isPlaying) return;
+          if (!holeState.up || holeState.bonked) return;
+
+          holeState.bonked = true;
+          holeState.up = false;
+          clearTimeout(holeState.hideTimer);
+
+          popText.classList.remove('is-gold', 'is-bomb');
+
+          if (holeState.type === 'gold') {
+            score += 3;
+            popText.textContent = '+3!';
+            popText.classList.add('is-gold');
+            sfxGold();
+          } else if (holeState.type === 'bomb') {
+            score = Math.max(0, score - 2);
+            popText.textContent = '-2!';
+            popText.classList.add('is-bomb');
+            sfxBomb();
+            boardWrapEl.classList.remove('shake');
+            void boardWrapEl.offsetWidth;
+            boardWrapEl.classList.add('shake');
+          } else {
+            score += 1;
+            popText.textContent = '+1';
+            sfxBonk();
+          }
+
+          scoreEl.textContent = score;
+
+          slot.classList.remove('up');
+          slot.classList.add('bonked');
+
+          clearTimeout(holeState.bonkTimer);
+          holeState.bonkTimer = setTimeout(() => {
+            slot.classList.remove('bonked');
+            holeState.bonked = false;
+          }, 380);
+        });
+
+        holes.push(holeState);
+      }
+
+      function clearAllHoles() {
+        holes.forEach((h) => {
+          clearTimeout(h.hideTimer);
+          clearTimeout(h.bonkTimer);
+          h.up = false;
+          h.bonked = false;
+          h.el.classList.remove('up', 'bonked');
+        });
+      }
+
+      function pickCharacterType(cfg) {
+        const r = Math.random();
+        if (r < cfg.goldChance) return 'gold';
+        if (r < cfg.goldChance + cfg.bombChance) return 'bomb';
+        return 'normal';
+      }
+
+      function spawnMole() {
+        if (!isPlaying) return;
+
+        const cfg = DIFFICULTIES[currentDiff];
+        const currentlyUp = holes.filter((h) => h.up).length;
+        const candidates = holes.filter((h) => !h.up && !h.bonked);
+
+        if (currentlyUp < cfg.maxUp && candidates.length > 0) {
+          const target = candidates[Math.floor(Math.random() * candidates.length)];
+          const type = pickCharacterType(cfg);
+
+          target.type = type;
+          target.moleEl.innerHTML = createMoleSVG(type);
+          target.up = true;
+          target.el.classList.add('up');
+          sfxPop();
+
+          const progress = 1 - timeLeft / GAME_DURATION;
+          let visibleMs = Math.max(
+            cfg.visibleMin,
+            Math.round(cfg.visibleStart - progress * (cfg.visibleStart - cfg.visibleMin))
+          );
+
+          // 黄金モグラは少しだけ短くしてワクワク感を出す
+          if (type === 'gold') {
+            visibleMs = Math.round(visibleMs * 0.82);
+          }
+
+          clearTimeout(target.hideTimer);
+          target.hideTimer = setTimeout(() => {
+            target.up = false;
+            target.el.classList.remove('up');
+          }, visibleMs);
+        }
+
+        const progress = 1 - timeLeft / GAME_DURATION;
+        const nextSpawnMs = Math.max(
+          cfg.spawnMin,
+          Math.round(cfg.spawnStart - progress * (cfg.spawnStart - cfg.spawnMin))
+        );
+        spawnTimerId = setTimeout(spawnMole, nextSpawnMs);
+      }
+
+      function startGame() {
+        ensureAudio();
+        clearInterval(countdownId);
+        clearTimeout(spawnTimerId);
+        clearAllHoles();
+        updateBestDisplay();
+
+        score = 0;
+        timeLeft = GAME_DURATION;
+        isPlaying = true;
+
+        scoreEl.textContent = score;
+        timeEl.textContent = timeLeft;
+        newRecordBadgeEl.style.display = 'none';
+        overlayEl.classList.add('hidden');
+
+        spawnMole();
+
+        countdownId = setInterval(() => {
+          timeLeft -= 1;
+          timeEl.textContent = Math.max(0, timeLeft);
+          if (timeLeft <= 0) {
+            finishGame();
+          }
+        }, 1000);
+      }
+
+      function finishGame() {
+        isPlaying = false;
+        clearInterval(countdownId);
+        clearTimeout(spawnTimerId);
+        clearAllHoles();
+        sfxEnd();
+
+        let isNewRecord = false;
+        if (score > bestScore) {
+          bestScore = score;
+          isNewRecord = true;
+          saveBestScore(currentDiff, bestScore);
+          bestEl.textContent = bestScore;
+        }
+
+        newRecordBadgeEl.style.display = isNewRecord ? 'inline-block' : 'none';
+        overlayTitleEl.textContent = 'しゅうりょう！';
+        overlayDescEl.textContent = `${DIFFICULTIES[currentDiff].label}モード: ${score} てん / さいこう: ${bestScore} てん`;
+        startBtn.textContent = 'もう一回あそぶ';
+        overlayEl.classList.remove('hidden');
+      }
+
+      startBtn.addEventListener('click', startGame);
+
+      soundBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundBtn.textContent = soundEnabled ? '音: あり' : '音: なし';
+        soundBtn.setAttribute('aria-pressed', String(!soundEnabled));
+        if (soundEnabled) {
+          ensureAudio();
+          sfxPop();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
